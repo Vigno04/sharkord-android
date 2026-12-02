@@ -89,7 +89,7 @@ fun AudioPlayer(audioUrl: String, modifier: Modifier = Modifier) {
             }
             val player = androidx.media3.exoplayer.ExoPlayer.Builder(context, renderersFactory).build().apply {
                 val attributes = androidx.media3.common.AudioAttributes.Builder()
-                    .setUsage(androidx.media3.common.C.USAGE_VOICE_COMMUNICATION)
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
                     .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_SPEECH)
                     .build()
                 setAudioAttributes(attributes, false)
