@@ -5,16 +5,12 @@ plugins {
 
 android {
     namespace = "com.sharkord.android"
-    compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.sharkord.android"
         minSdk = 28
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 9
         versionName = "0.2.2"
 
