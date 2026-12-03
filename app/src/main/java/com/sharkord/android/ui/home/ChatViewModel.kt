@@ -101,6 +101,7 @@ class ChatViewModel : ViewModel() {
     private var eventJob: Job? = null
     private var typingExpiryJob: Job? = null
     private var messageLoadJob: Job? = null
+    private var messageSyncJob: Job? = null
     private var lastTypingSentTime = 0L
 
     private val activeTypingUsers = mutableMapOf<Int, Long>()
@@ -110,6 +111,11 @@ class ChatViewModel : ViewModel() {
             SharkordClient.webSocket.connectionState.collect { connState ->
                 val ownId = if (connState is ConnectionState.Connected) connState.serverData.ownUserId else -1
                 _uiState.update { it.copy(ownUserId = ownId) }
+            }
+        }
+        viewModelScope.launch {
+            SharkordClient.webSocket.connectionState.collect { connState ->
+                if (connState is ConnectionState.Connected) syncLatestMessages()
             }
         }
     }
@@ -143,22 +149,7 @@ class ChatViewModel : ViewModel() {
                         isLoadingHistory = false
                     )
                 }
-                // background sync to catch any messages missed while disconnected
-                messageLoadJob?.cancel()
-                messageLoadJob = viewModelScope.launch {
-                    repository.getMessages(channelId).onSuccess { page ->
-                        val sorted = page.messages.sortedBy { it.createdAt }
-                        _uiState.update { state ->
-                            val newState = state.copy(
-                                messages = sorted,
-                                nextCursor = page.nextCursor,
-                                hasReachedTop = page.nextCursor == null
-                            )
-                            MessagesCacheManager.updateChannelCache(channelId, ChannelCacheEntry(newState.messages, newState.nextCursor, newState.hasReachedTop))
-                            newState
-                        }
-                    }
-                }
+                syncLatestMessages()
                 return
             }
         }
@@ -193,6 +184,27 @@ class ChatViewModel : ViewModel() {
                     }
                 }
             )
+        }
+    }
+
+    // sync to catch any messages missed while disconnected
+    private fun syncLatestMessages() {
+        val state = _uiState.value
+        if (channelId == -1 || state.isLoadingHistory || state.jumpTargetMessageId != null) return
+        messageSyncJob?.cancel()
+        messageSyncJob = viewModelScope.launch {
+            repository.getMessages(channelId).onSuccess { page ->
+                val sorted = page.messages.sortedBy { it.createdAt }
+                _uiState.update { currentState ->
+                    val newState = currentState.copy(
+                        messages = sorted,
+                        nextCursor = page.nextCursor,
+                        hasReachedTop = page.nextCursor == null
+                    )
+                    MessagesCacheManager.updateChannelCache(channelId, ChannelCacheEntry(newState.messages, newState.nextCursor, newState.hasReachedTop))
+                    newState
+                }
+            }
         }
     }
 

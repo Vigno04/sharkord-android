@@ -135,6 +135,9 @@ fun ChatInputBar(
                 setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
                 setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+                setAudioChannels(1)
+                setAudioSamplingRate(44100)
+                setAudioEncodingBitRate(64000)
                 setOutputFile(file.absolutePath)
                 prepare()
                 start()
@@ -202,7 +205,7 @@ fun ChatInputBar(
             while (isRecording) {
                 delay(1000)
                 recordingTimer++
-                if (recordingTimer >= 120) {
+                if (recordingTimer >= 1800) {
                     stopAndSendRecording()
                 }
             }

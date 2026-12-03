@@ -1,0 +1,94 @@
+name: Prerelease Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag name for the prerelease (e.g. v0.2.3-rc1)'
+        required: true
+        default: 'v0.2.3-rc1'
+      prerelease:
+        description: 'Mark as prerelease'
+        required: false
+        default: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Decode Keystore
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ${{ runner.temp }}/release.keystore
+        env:
+          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+
+      - name: Build and Sign Release APKs
+        run: ./gradlew assembleRelease
+        env:
+          SIGNING_STORE_PATH: ${{ runner.temp }}/release.keystore
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Organize and Rename APKs
+        run: |
+          mkdir -p release-artifacts
+          for f in app/build/outputs/apk/release/*.apk; do
+            case "$f" in
+              *arm64-v8a*)
+                cp "$f" release-artifacts/sharkord-v8a.apk
+                ;;
+              *armeabi-v7a*)
+                cp "$f" release-artifacts/sharkord-v7a.apk
+                ;;
+              *universal*)
+                cp "$f" release-artifacts/sharkord-universal.apk
+                ;;
+              *x86_64*)
+                cp "$f" release-artifacts/sharkord-x86_64.apk
+                ;;
+            esac
+          done
+          echo "Organized artifacts:"
+          ls -la release-artifacts
+
+      - name: Upload APKs as Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: prerelease-apks
+          path: release-artifacts/*.apk
+
+      - name: Create Prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_name }}
+          name: ${{ inputs.tag_name }}
+          body: |
+            Prerelease build for testing.
+
+            Built from commit ${{ github.sha }}.
+
+            APKs are signed with the same keystore as the release build.
+          prerelease: ${{ inputs.prerelease == 'true' }}
+          files: release-artifacts/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
