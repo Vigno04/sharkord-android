@@ -205,7 +205,7 @@ fun ChatInputBar(
             while (isRecording) {
                 delay(1000)
                 recordingTimer++
-                if (recordingTimer >= 120) {
+                if (recordingTimer >= 1800) {
                     stopAndSendRecording()
                 }
             }
