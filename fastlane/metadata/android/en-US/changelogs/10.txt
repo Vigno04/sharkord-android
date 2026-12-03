@@ -1,0 +1,4 @@
+- Chat UI improvements: message input bar, audio player and ChatViewModel fixes.
+- ProGuard/R8 fix for TypeToken generic signature stripping.
+- Release workflow improvements and prerelease workflow.
+- General bug fixes and performance optimizations.
