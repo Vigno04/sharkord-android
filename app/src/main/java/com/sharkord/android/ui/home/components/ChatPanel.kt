@@ -71,6 +71,8 @@ import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.ContentCopy
 
+private val autoLinkUrlRegex = Regex("""(?i)\b(https?://[^\s]+)""")
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChatPanel(
@@ -184,7 +186,7 @@ fun ChatPanel(
     LaunchedEffect(uiState.editingMessage) {
         val editing = uiState.editingMessage
         if (editing != null) {
-            val text = HtmlCompat.fromHtml(editing.content, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+            val text = com.sharkord.android.utils.MessageHtmlUtils.toEditableText(editing.content)
             inputText = TextFieldValue(text = text, selection = TextRange(text.length))
         } else {
             inputText = TextFieldValue("")
@@ -564,6 +566,7 @@ fun ChatPanel(
                 users = users,
                 roles = roles,
                 channels = channels,
+                customEmojis = customEmojis,
                 uiState = uiState,
                 inputText = inputText,
                 onInputTextChanged = { textVal ->
@@ -576,18 +579,21 @@ fun ChatPanel(
                     var processedText = text
 
                     // Auto-link raw URLs
-                    val urlRegex = Regex("""(?i)\b(https?://[^\s]+)""")
-                    processedText = urlRegex.replace(processedText) { match ->
+                    processedText = autoLinkUrlRegex.replace(processedText) { match ->
                         val url = match.value
                         """<a target="_blank" rel="noopener noreferrer nofollow" href="$url">$url</a>"""
                     }
-                    customEmojis.forEach { emoji ->
-                        val code = ":${emoji.name}:"
-                        if (processedText.contains(code)) {
-                            val url = com.sharkord.android.data.network.SharkordClient.getFileUrl(emoji.file) ?: ""
-                            val htmlEmoji = """<span class="emoji-image" data-type="emoji" data-name="${emoji.name}"><img src="$url" alt="$code" class="emoji-image"></span>"""
-                            processedText = processedText.replace(code, htmlEmoji)
-                        }
+                    // Single-pass replacement for custom emotes and standard :shortcodes: (skips HTML tags & URLs)
+                    val customEmojisByName = if (customEmojis.isNotEmpty()) {
+                        customEmojis.associateBy { it.name }
+                    } else {
+                        emptyMap()
+                    }
+                    processedText = EmojiMapper.replaceShortcodes(processedText) { name ->
+                        val emoji = customEmojisByName[name] ?: return@replaceShortcodes null
+                        val url = com.sharkord.android.data.network.SharkordClient.getFileUrl(emoji.file) ?: ""
+                        com.sharkord.android.ui.home.components.chat.RecentEmojiPrefs.recordRecentCustomEmoji(context, emoji.name)
+                        """<span class="emoji-image" data-type="emoji" data-name="${emoji.name}"><img src="$url" alt=":$name:" class="emoji-image"></span>"""
                     }
 
                     if (editing != null) {
@@ -768,19 +774,7 @@ fun ChatPanel(
                 onEmojiSelected = { emoji ->
                     val reactionChar = emoji.emoji
                     viewModel.toggleReaction(reactingToMessageId!!, reactionChar)
-                    val prefs = context.getSharedPreferences("emoji_reactions_prefs", android.content.Context.MODE_PRIVATE)
-                    val recentStr = prefs.getString("recent_reactions", null)
-                    val baseReactions = listOf("👍", "❤️", "😂", "🔥", "😮")
-                    val currentList: List<String> = if (recentStr != null) {
-                        com.google.gson.Gson().fromJson(recentStr, object : com.google.gson.reflect.TypeToken<List<String>>() {}.type)
-                    } else {
-                        baseReactions
-                    }
-                    val updatedList = currentList.toMutableList()
-                    updatedList.remove(reactionChar)
-                    updatedList.add(0, reactionChar)
-                    val limited = updatedList.take(15)
-                    prefs.edit().putString("recent_reactions", com.google.gson.Gson().toJson(limited)).apply()
+                    com.sharkord.android.ui.home.components.chat.RecentEmojiPrefs.recordRecentReaction(context, reactionChar)
                     reactingToMessageId = null
                 }
             )
@@ -795,90 +789,6 @@ fun ChatPanel(
                 onDownload = { viewModel.downloadFile(context, viewingFile) },
                 onShare = { viewModel.shareFile(context, viewingFile) }
             )
-        }
-    }
-}
-
-@Composable
-fun CustomEmojiPickerContent(
-    customEmojis: List<com.sharkord.android.data.model.Emoji>,
-    colors: com.sharkord.android.ui.emojipicker.presentation.EmojiPickerColors,
-    onEmojiSelected: (com.sharkord.android.data.model.Emoji) -> Unit
-) {
-    if (customEmojis.isEmpty()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = ":(",
-                color = colors.textColor.copy(alpha = 0.6f),
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(id = R.string.common_noCustomEmojis),
-                color = colors.textColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(id = R.string.common_serverAdminsCanUpload),
-                color = colors.textColor.copy(alpha = 0.5f),
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center
-            )
-        }
-    } else {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = stringResource(id = R.string.common_serverEmojis, customEmojis.size),
-                color = colors.textColor.copy(alpha = 0.7f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(8),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(customEmojis.size) { index ->
-                    val emoji = customEmojis[index]
-                    val customUrl = com.sharkord.android.data.network.SharkordClient.getFileUrl(emoji.file)
-                    val painter = rememberAsyncImagePainter(customUrl)
-                    
-                    Box(
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onEmojiSelected(emoji) }
-                            .padding(4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (painter != null) {
-                            Image(
-                                painter = painter,
-                                contentDescription = emoji.name,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

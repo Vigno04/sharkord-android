@@ -69,13 +69,34 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Channel
+import com.sharkord.android.data.model.Emoji
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.User
+import com.sharkord.android.data.network.SharkordClient
 import com.sharkord.android.ui.components.AsyncImageState
+import com.sharkord.android.ui.components.rememberAsyncImagePainter
 import com.sharkord.android.ui.components.rememberAsyncImageState
 import com.sharkord.android.ui.home.ChatUiState
+import com.sharkord.android.ui.home.components.EmojiMapper
+import com.sharkord.android.utils.MessageHtmlUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Extracts an active `:shortcode` query immediately before the cursor, if present.
+ * Returns `(colonIndex, query)` when `:` is at start-of-text or preceded by whitespace
+ * and followed by at least 2 valid shortcode characters with no spaces or closing `:`.
+ */
+internal fun extractEmojiShortcodeQuery(textBeforeCursor: String): Pair<Int, String>? {
+    val lastColonIndex = textBeforeCursor.lastIndexOf(':')
+    if (lastColonIndex == -1) return null
+    val isValidStart = lastColonIndex == 0 || textBeforeCursor[lastColonIndex - 1].isWhitespace()
+    if (!isValidStart) return null
+    val query = textBeforeCursor.substring(lastColonIndex + 1)
+    if (query.length < 2) return null
+    if (query.any { it.isWhitespace() || it == ':' || it == '/' }) return null
+    return lastColonIndex to query
+}
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +105,7 @@ fun ChatInputBar(
     users: List<User>,
     roles: List<Role> = emptyList(),
     channels: List<Channel> = emptyList(),
+    customEmojis: List<Emoji> = emptyList(),
     uiState: ChatUiState,
     inputText: TextFieldValue,
     onInputTextChanged: (TextFieldValue) -> Unit,
@@ -288,7 +310,8 @@ fun ChatInputBar(
 
     val focusRequester = remember { FocusRequester() }
 
-    val textBeforeCursor = inputText.text.substring(0, inputText.selection.start)
+    val cursorIndex = inputText.selection.start.coerceIn(0, inputText.text.length)
+    val textBeforeCursor = inputText.text.substring(0, cursorIndex)
     val lastAtSymbolIndex = textBeforeCursor.lastIndexOf('@')
     val lastHashSymbolIndex = textBeforeCursor.lastIndexOf('#')
     val lastSpaceIndex = textBeforeCursor.lastIndexOf(' ')
@@ -301,6 +324,12 @@ fun ChatInputBar(
     val channelQuery = if (lastHashSymbolIndex != -1 && isValidChannelStart && lastHashSymbolIndex >= lastSpaceIndex) {
         textBeforeCursor.substring(lastHashSymbolIndex + 1)
     } else null
+
+    val emojiShortcodeMatch = remember(textBeforeCursor) {
+        extractEmojiShortcodeQuery(textBeforeCursor)
+    }
+    val emojiColonIndex = emojiShortcodeMatch?.first ?: -1
+    val emojiQuery = emojiShortcodeMatch?.second
 
     val filteredUsers = remember(mentionQuery, users) {
         if (mentionQuery != null) {
@@ -317,6 +346,22 @@ fun ChatInputBar(
     val filteredChannels = remember(channelQuery, channels) {
         if (channelQuery != null) {
             channels.filter { !it.isDm && it.name.contains(channelQuery, ignoreCase = true) }.take(8)
+        } else emptyList()
+    }
+
+    val filteredCustomEmojis = remember(emojiQuery, customEmojis) {
+        if (emojiQuery != null && customEmojis.isNotEmpty()) {
+            val prefixMatches = customEmojis.filter { it.name.startsWith(emojiQuery, ignoreCase = true) }
+            val containsMatches = customEmojis.filter {
+                !it.name.startsWith(emojiQuery, ignoreCase = true) && it.name.contains(emojiQuery, ignoreCase = true)
+            }
+            (prefixMatches + containsMatches).take(8)
+        } else emptyList()
+    }
+
+    val filteredStandardEmojis = remember(emojiQuery) {
+        if (emojiQuery != null) {
+            EmojiMapper.search(emojiQuery, limit = 10)
         } else emptyList()
     }
 
@@ -568,7 +613,7 @@ fun ChatInputBar(
                             fontWeight = FontWeight.Bold
                         )
                         val snippet = remember(target.content, target.files) {
-                            var text = HtmlCompat.fromHtml(target.content ?: "", HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+                            var text = MessageHtmlUtils.toPlainPreview(target.content)
                             if (text.isEmpty() && target.files.isNotEmpty()) {
                                 val file = target.files.first()
                                 text = when {
@@ -629,7 +674,7 @@ fun ChatInputBar(
                             fontWeight = FontWeight.Bold
                         )
                         val snippet = remember(target.content) {
-                            HtmlCompat.fromHtml(target.content ?: "", HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+                            MessageHtmlUtils.toPlainPreview(target.content)
                         }
                         Text(
                             text = snippet,
@@ -860,6 +905,127 @@ fun ChatInputBar(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Emoji & Custom Emote Shortcode Autocomplete (:shortcode)
+        AnimatedVisibility(
+            visible = filteredCustomEmojis.isNotEmpty() || filteredStandardEmojis.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 220.dp)
+                    .padding(bottom = 6.dp)
+                    .background(
+                        color = cardColor,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = textPrimary.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .padding(8.dp)
+            ) {
+                LazyColumn {
+                    if (filteredCustomEmojis.isNotEmpty()) {
+                        items(filteredCustomEmojis, key = { "custom_ac_${it.id}" }) { emoji ->
+                            val customUrl = SharkordClient.getFileUrl(emoji.file)
+                            val painter = rememberAsyncImagePainter(customUrl)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        if (emojiColonIndex in 0..cursorIndex) {
+                                            val textBeforeColon = textBeforeCursor.substring(0, emojiColonIndex)
+                                            val selectionEnd = inputText.selection.end.coerceIn(cursorIndex, inputText.text.length)
+                                            val textAfterCursor = inputText.text.substring(selectionEnd)
+                                            val inserted = ":${emoji.name}: "
+                                            val newText = "$textBeforeColon$inserted$textAfterCursor"
+                                            val newCursor = textBeforeColon.length + inserted.length
+                                            RecentEmojiPrefs.recordRecentCustomEmoji(context, emoji.name)
+                                            onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (painter != null) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = emoji.name,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = ":${emoji.name}:",
+                                    color = textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = stringResource(id = R.string.common_customTab),
+                                    color = textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                    if (filteredStandardEmojis.isNotEmpty()) {
+                        items(filteredStandardEmojis, key = { "std_ac_${it.shortcode}" }) { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        if (emojiColonIndex in 0..cursorIndex) {
+                                            val textBeforeColon = textBeforeCursor.substring(0, emojiColonIndex)
+                                            val selectionEnd = inputText.selection.end.coerceIn(cursorIndex, inputText.text.length)
+                                            val textAfterCursor = inputText.text.substring(selectionEnd)
+                                            val inserted = "${item.emoji} "
+                                            val newText = "$textBeforeColon$inserted$textAfterCursor"
+                                            val newCursor = textBeforeColon.length + inserted.length
+                                            onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = item.emoji,
+                                        fontSize = 18.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = ":${item.shortcode}:",
+                                    color = textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

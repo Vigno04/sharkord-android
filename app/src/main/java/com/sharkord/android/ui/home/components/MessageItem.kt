@@ -69,6 +69,14 @@ private val classRegex = Regex("""class=["']([^"']+)["']""")
 private val altRegex = Regex("""alt=["']([^"']+)["']""")
 private val srcRegex = Regex("""src=["']([^"']+)["']""")
 private val tokenRegex = Regex("""\[\[EMOJI\|(.*?)\|(.*?)\]\]""")
+private val mentionRegex1 = Regex("""<span[^>]*data-type=["']mention["'][^>]*data-user-id=["'](\d+)["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+private val mentionRegex2 = Regex("""<span[^>]*data-user-id=["'](\d+)["'][^>]*data-type=["']mention["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+private val roleMentionRegex1 = Regex("""<span[^>]*data-type=["']role-mention["'][^>]*data-role-id=["'](\d+)["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+private val roleMentionRegex2 = Regex("""<span[^>]*data-role-id=["'](\d+)["'][^>]*data-type=["']role-mention["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+private val channelRefRegex1 = Regex("""<span[^>]*data-type=["']channel-reference["'][^>]*data-channel-id=["'](\d+)["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+private val channelRefRegex2 = Regex("""<span[^>]*data-channel-id=["'](\d+)["'][^>]*data-type=["']channel-reference["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+private val linkRegex = Regex("""<a\b[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""", RegexOption.IGNORE_CASE)
+private val combinedTokenRegex = Regex("""\[\[(EMOJI|MENTION|ROLE_MENTION|CHANNEL_REF|LINK)\|(.*?)\|(.*?)\]\]""")
 
 private fun androidx.compose.ui.text.AnnotatedString.Builder.appendSegmentWithMentions(
     segment: String,
@@ -193,42 +201,34 @@ fun MessageItem(
     // pre-process HTML to preserve custom emojis and mentions as tokens before stripping tags
     val preProcessedHtml = remember(message.content) {
         var raw = message.content ?: ""
-        
-        val mentionRegex1 = Regex("""<span[^>]*data-type=["']mention["'][^>]*data-user-id=["'](\d+)["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
+
         raw = mentionRegex1.replace(raw) { matchResult ->
             "[[MENTION|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
-        val mentionRegex2 = Regex("""<span[^>]*data-user-id=["'](\d+)["'][^>]*data-type=["']mention["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
         raw = mentionRegex2.replace(raw) { matchResult ->
             "[[MENTION|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
 
-        val roleMentionRegex1 = Regex("""<span[^>]*data-type=["']role-mention["'][^>]*data-role-id=["'](\d+)["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
         raw = roleMentionRegex1.replace(raw) { matchResult ->
             "[[ROLE_MENTION|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
-        val roleMentionRegex2 = Regex("""<span[^>]*data-role-id=["'](\d+)["'][^>]*data-type=["']role-mention["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
         raw = roleMentionRegex2.replace(raw) { matchResult ->
             "[[ROLE_MENTION|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
 
-        val channelRefRegex1 = Regex("""<span[^>]*data-type=["']channel-reference["'][^>]*data-channel-id=["'](\d+)["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
         raw = channelRefRegex1.replace(raw) { matchResult ->
             "[[CHANNEL_REF|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
-        val channelRefRegex2 = Regex("""<span[^>]*data-channel-id=["'](\d+)["'][^>]*data-type=["']channel-reference["'][^>]*>(.*?)</span>""", RegexOption.IGNORE_CASE)
         raw = channelRefRegex2.replace(raw) { matchResult ->
             "[[CHANNEL_REF|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
-        
-        val linkRegex = Regex("""<a\b[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""", RegexOption.IGNORE_CASE)
+
         raw = linkRegex.replace(raw) { matchResult ->
             "[[LINK|${matchResult.groupValues[1]}|${matchResult.groupValues[2]}]]"
         }
-        
+
         imgRegex.replace(raw) { matchResult ->
             val imgTag = matchResult.value
-            val clazz = classRegex.find(imgTag)?.groupValues?.get(1) ?: ""
             val alt = altRegex.find(imgTag)?.groupValues?.get(1) ?: ""
             val src = srcRegex.find(imgTag)?.groupValues?.get(1) ?: ""
 
@@ -244,17 +244,19 @@ fun MessageItem(
         HtmlCompat.fromHtml(preProcessedHtml, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
     }
 
-    val inlineContentMap = remember(textWithTokens) { mutableMapOf<String, InlineTextContent>() }
-
     val accentColor = SharkordTheme.colors.accentColor
     val accentBgColor = SharkordTheme.colors.accentColor.copy(alpha = 0.15f)
 
-    val annotatedContent = remember(textWithTokens, accentColor, accentBgColor, roles, users) {
-        buildAnnotatedString {
-            val combinedRegex = Regex("""\[\[(EMOJI|MENTION|ROLE_MENTION|CHANNEL_REF|LINK)\|(.*?)\|(.*?)\]\]""")
+    val isCustomEmojiOnly = remember(textWithTokens) {
+        tokenRegex.replace(textWithTokens, "").trim().isEmpty()
+    }
+
+    val (annotatedContent, inlineContentMap) = remember(textWithTokens, isCustomEmojiOnly, accentColor, accentBgColor, roles, users) {
+        val inlineMap = mutableMapOf<String, InlineTextContent>()
+        val annotated = buildAnnotatedString {
             var lastIndex = 0
             
-            combinedRegex.findAll(textWithTokens).forEach { matchResult ->
+            combinedTokenRegex.findAll(textWithTokens).forEach { matchResult ->
                 appendSegmentWithMentions(textWithTokens.substring(lastIndex, matchResult.range.first), roles, users, accentColor, accentBgColor)
 
                 val type = matchResult.groupValues[1]
@@ -266,10 +268,9 @@ fun MessageItem(
                     val safeAlt = alt.ifEmpty { "emoji" }
                     appendInlineContent(id, safeAlt)
 
-                    val isEmojiOnly = tokenRegex.replace(textWithTokens, "").trim().isEmpty()
-                    val size = if (isEmojiOnly) 48.sp else 24.sp
+                    val size = if (isCustomEmojiOnly) 48.sp else 24.sp
 
-                    inlineContentMap[id] = InlineTextContent(
+                    inlineMap[id] = InlineTextContent(
                         Placeholder(width = size, height = size, placeholderVerticalAlign = PlaceholderVerticalAlign.Center)
                     ) {
                         val fullUrl = if (src.startsWith("http")) src else "${SharkordClient.currentServerUrl}$src"
@@ -341,6 +342,7 @@ fun MessageItem(
             }
             appendSegmentWithMentions(textWithTokens.substring(lastIndex), roles, users, accentColor, accentBgColor)
         }
+        annotated to inlineMap
     }
 
     val isEmojiOnly = remember(textWithTokens) {
@@ -463,12 +465,7 @@ fun MessageItem(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 val replyPlainContent = remember(message.replyTo.content) {
-                    val raw = message.replyTo.content ?: ""
-                    val replacedHtml = imgRegex.replace(raw) { matchResult ->
-                        val alt = altRegex.find(matchResult.value)?.groupValues?.get(1) ?: ""
-                        if (alt.isNotEmpty()) alt else ""
-                    }
-                    HtmlCompat.fromHtml(replacedHtml, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+                    com.sharkord.android.utils.MessageHtmlUtils.toPlainPreview(message.replyTo.content)
                 }
 
                 Text(
@@ -1033,14 +1030,14 @@ fun MessageItem(
                                         } else {
                                             Text(
                                                 text = EmojiMapper.map(emojiCode),
-                                                color = Color.White,
+                                                color = textPrimary,
                                                 fontSize = 12.sp
                                             )
                                         }
                                     } else {
                                         Text(
                                             text = EmojiMapper.map(emojiCode),
-                                            color = Color.White,
+                                            color = textPrimary,
                                             fontSize = 14.sp
                                         )
                                     }

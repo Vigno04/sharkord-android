@@ -111,11 +111,9 @@ class ChatViewModel : ViewModel() {
             SharkordClient.webSocket.connectionState.collect { connState ->
                 val ownId = if (connState is ConnectionState.Connected) connState.serverData.ownUserId else -1
                 _uiState.update { it.copy(ownUserId = ownId) }
-            }
-        }
-        viewModelScope.launch {
-            SharkordClient.webSocket.connectionState.collect { connState ->
-                if (connState is ConnectionState.Connected) syncLatestMessages()
+                if (connState is ConnectionState.Connected) {
+                    syncLatestMessages()
+                }
             }
         }
     }

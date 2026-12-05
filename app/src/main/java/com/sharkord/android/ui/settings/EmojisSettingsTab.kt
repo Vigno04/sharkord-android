@@ -83,11 +83,14 @@ fun ServerEmojisTab(
                     onClick = {
                         val uri = selectedUri
                         if (uri != null && newEmojiName.isNotBlank()) {
-                            val inputStream = context.contentResolver.openInputStream(uri)
-                            val bytes = inputStream?.readBytes()
-                            inputStream?.close()
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             if (bytes != null) {
-                                viewModel.uploadEmoji(newEmojiName, bytes, "emoji.png")
+                                val mimeType = context.contentResolver.getType(uri)
+                                val ext = android.webkit.MimeTypeMap.getSingleton()
+                                    .getExtensionFromMimeType(mimeType)
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: "png"
+                                viewModel.uploadEmoji(newEmojiName, bytes, "emoji.$ext")
                             }
                             showNameDialog = false
                             selectedUri = null

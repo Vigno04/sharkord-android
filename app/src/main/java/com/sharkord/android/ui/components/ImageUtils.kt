@@ -2,11 +2,22 @@ package com.sharkord.android.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -23,15 +34,129 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 import android.util.LruCache
+import kotlin.math.roundToInt
 
 // shared image loading composables
 // extracted from LoginScreen and HomeScreen to fix the cross-package
 // dependency where HomeScreen imported from the login package
 
-// represents a cached image with decoded bitmap and fetch timestamp
+// represents a cached image with decoded bitmap and optional raw file for animated GIF/WebP playback
 data class ImageCacheEntry(
-    val bitmap: Bitmap
+    val bitmap: Bitmap,
+    val animatedFile: java.io.File? = null
 )
+
+// Compose Painter backed by Android's native AnimatedImageDrawable (API 28+).
+// Must be passed through remember(...) so RememberObserver starts/stops playback with composition lifecycle.
+class AnimatedDrawablePainter(
+    private val drawable: AnimatedImageDrawable
+) : Painter(), RememberObserver {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var drawTick by mutableIntStateOf(0)
+
+    private val callback = object : Drawable.Callback {
+        override fun invalidateDrawable(who: Drawable) {
+            drawTick++
+        }
+
+        override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
+            mainHandler.postAtTime(what, who, `when`)
+        }
+
+        override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+            mainHandler.removeCallbacks(what, who)
+        }
+    }
+
+    override val intrinsicSize: Size
+        get() {
+            val w = drawable.intrinsicWidth
+            val h = drawable.intrinsicHeight
+            return if (w > 0 && h > 0) Size(w.toFloat(), h.toFloat()) else Size.Unspecified
+        }
+
+    override fun onRemembered() {
+        drawable.callback = callback
+        drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+        drawable.start()
+    }
+
+    override fun onForgotten() {
+        drawable.stop()
+        drawable.callback = null
+        mainHandler.removeCallbacksAndMessages(drawable)
+    }
+
+    override fun onAbandoned() {
+        onForgotten()
+    }
+
+    override fun applyAlpha(alpha: Float): Boolean {
+        drawable.alpha = (alpha * 255).roundToInt().coerceIn(0, 255)
+        return true
+    }
+
+    override fun applyColorFilter(colorFilter: ColorFilter?): Boolean {
+        drawable.colorFilter = colorFilter?.asAndroidColorFilter()
+        return true
+    }
+
+    override fun DrawScope.onDraw() {
+        // Read drawTick so Compose redraws on every animation frame
+        @Suppress("UNUSED_VARIABLE")
+        val tick = drawTick
+        drawIntoCanvas { canvas ->
+            drawable.setBounds(0, 0, size.width.roundToInt(), size.height.roundToInt())
+            drawable.draw(canvas.nativeCanvas)
+        }
+    }
+}
+
+internal object AnimatedImageDetector {
+    fun isAnimatedBytes(header: ByteArray, length: Int = header.size): Boolean {
+        if (length < 6) return false
+        // GIF87a or GIF89a
+        if (header[0] == 'G'.code.toByte() &&
+            header[1] == 'I'.code.toByte() &&
+            header[2] == 'F'.code.toByte() &&
+            header[3] == '8'.code.toByte() &&
+            (header[4] == '7'.code.toByte() || header[4] == '9'.code.toByte()) &&
+            header[5] == 'a'.code.toByte()
+        ) {
+            return true
+        }
+        // Animated WebP: RIFF....WEBPVP8X with animation flag (bit 1 of byte 20)
+        if (length >= 21 &&
+            header[0] == 'R'.code.toByte() &&
+            header[1] == 'I'.code.toByte() &&
+            header[2] == 'F'.code.toByte() &&
+            header[3] == 'F'.code.toByte() &&
+            header[8] == 'W'.code.toByte() &&
+            header[9] == 'E'.code.toByte() &&
+            header[10] == 'B'.code.toByte() &&
+            header[11] == 'P'.code.toByte() &&
+            header[12] == 'V'.code.toByte() &&
+            header[13] == 'P'.code.toByte() &&
+            header[14] == '8'.code.toByte() &&
+            header[15] == 'X'.code.toByte() &&
+            (header[20].toInt() and 0x02) != 0
+        ) {
+            return true
+        }
+        return false
+    }
+
+    fun isAnimatedFile(file: java.io.File): Boolean {
+        if (!file.exists() || file.length() < 6L) return false
+        return try {
+            val header = ByteArray(24)
+            val read = java.io.FileInputStream(file).use { it.read(header) }
+            isAnimatedBytes(header, read)
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
 
 // centralized thread-safe image loader manager that provides in-memory caching,
 // request deduplication, and rate-limiting to avoid redundant network requests
@@ -95,10 +220,20 @@ object ImageCacheManager {
             inFlight[url] ?: scope.async {
                 try {
                     val diskFile = getDiskCacheFile(url)
+                    val fullDiskFile = getDiskCacheFile("full_$url")
                     if (diskFile.exists() && diskFile.length() > 0) {
                         // update last modified time to keep it fresh for LRU disk eviction
                         diskFile.setLastModified(System.currentTimeMillis())
-                        
+
+                        val animatedSource = when {
+                            AnimatedImageDetector.isAnimatedFile(diskFile) -> diskFile
+                            AnimatedImageDetector.isAnimatedFile(fullDiskFile) -> {
+                                fullDiskFile.setLastModified(System.currentTimeMillis())
+                                fullDiskFile
+                            }
+                            else -> null
+                        }
+
                         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(diskFile.absolutePath, options)
                         options.inSampleSize = calculateInSampleSize(options, 400, 400)
@@ -106,7 +241,7 @@ object ImageCacheManager {
                         val bmp = BitmapFactory.decodeFile(diskFile.absolutePath, options)
                         if (bmp != null) {
                             Log.d(TAG, "Loaded image from disk cache: $url")
-                            val entry = ImageCacheEntry(bitmap = bmp)
+                            val entry = ImageCacheEntry(bitmap = bmp, animatedFile = animatedSource)
                             cache.put(url, entry)
                             return@async entry
                         } else {
@@ -120,7 +255,6 @@ object ImageCacheManager {
                     
                     if (success) {
                         // Store the full size image too so we don't need to re-download it
-                        val fullDiskFile = getDiskCacheFile("full_$url")
                         try {
                             if (!fullDiskFile.exists()) {
                                 tempFile.copyTo(fullDiskFile, overwrite = true)
@@ -129,12 +263,27 @@ object ImageCacheManager {
                             Log.e(TAG, "Failed to copy tempFile to fullDiskFile: ${e.message}")
                         }
 
-                        val bmp = processAndSaveImage(diskFile, tempFile, null, 400, 100)
+                        val isAnimated = AnimatedImageDetector.isAnimatedFile(tempFile)
+                        val bmp = if (isAnimated) {
+                            // Preserve raw animated GIF/WebP bytes on disk instead of compressing to static WebP
+                            try {
+                                tempFile.copyTo(diskFile, overwrite = true)
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Failed to save animated image to disk: ${e.message}")
+                            }
+                            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(diskFile.absolutePath, options)
+                            options.inSampleSize = calculateInSampleSize(options, 400, 400)
+                            options.inJustDecodeBounds = false
+                            BitmapFactory.decodeFile(diskFile.absolutePath, options)
+                        } else {
+                            processAndSaveImage(diskFile, tempFile, null, 400, 100)
+                        }
                         tempFile.delete()
                         
                         if (bmp != null) {
                             Log.d(TAG, "Successfully downloaded and processed image from $url")
-                            val entry = ImageCacheEntry(bitmap = bmp)
+                            val entry = ImageCacheEntry(bitmap = bmp, animatedFile = if (isAnimated) diskFile else null)
                             cache.put(url, entry)
                             entry
                         } else {
@@ -295,13 +444,14 @@ object ImageCacheManager {
                     val diskFile = getDiskCacheFile(fullUrl)
                     if (diskFile.exists() && diskFile.length() > 0) {
                         diskFile.setLastModified(System.currentTimeMillis())
+                        val isAnimated = AnimatedImageDetector.isAnimatedFile(diskFile)
                         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(diskFile.absolutePath, options)
                         options.inSampleSize = calculateInSampleSize(options, 2000, 2000)
                         options.inJustDecodeBounds = false
                         val bmp = BitmapFactory.decodeFile(diskFile.absolutePath, options)
                         if (bmp != null) {
-                            val entry = ImageCacheEntry(bitmap = bmp)
+                            val entry = ImageCacheEntry(bitmap = bmp, animatedFile = if (isAnimated) diskFile else null)
                             cache.put(fullUrl, entry)
                             return@async entry
                         } else {
@@ -313,6 +463,7 @@ object ImageCacheManager {
                     val success = com.sharkord.android.data.network.ParallelDownloader.downloadFile(SharkordClient.okHttpClient, url, tempFile)
                     
                     if (success) {
+                        val isAnimated = AnimatedImageDetector.isAnimatedFile(tempFile)
                         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(tempFile.absolutePath, options)
                         options.inSampleSize = calculateInSampleSize(options, 2000, 2000)
@@ -321,14 +472,18 @@ object ImageCacheManager {
                         
                         if (sourceBmp != null) {
                             try {
-                                java.io.FileOutputStream(diskFile).use { out ->
-                                    @Suppress("DEPRECATION")
-                                    sourceBmp.compress(Bitmap.CompressFormat.WEBP, 85, out)
+                                if (isAnimated) {
+                                    tempFile.copyTo(diskFile, overwrite = true)
+                                } else {
+                                    java.io.FileOutputStream(diskFile).use { out ->
+                                        @Suppress("DEPRECATION")
+                                        sourceBmp.compress(Bitmap.CompressFormat.WEBP, 85, out)
+                                    }
                                 }
                             } catch (e: Exception) {}
                             tempFile.delete()
                             
-                            val entry = ImageCacheEntry(bitmap = sourceBmp)
+                            val entry = ImageCacheEntry(bitmap = sourceBmp, animatedFile = if (isAnimated) diskFile else null)
                             cache.put(fullUrl, entry)
                             entry
                         } else {
@@ -449,61 +604,103 @@ sealed class AsyncImageState {
 }
 
 @Composable
+private fun rememberPainterForEntry(
+    entry: ImageCacheEntry,
+    maxAnimatedDimPx: Int = 512
+): Painter {
+    val staticPainter = remember(entry) { BitmapPainter(entry.bitmap.asImageBitmap()) }
+    val animatedFile = entry.animatedFile ?: return staticPainter
+
+    var animatedDrawable by remember(animatedFile, maxAnimatedDimPx) { mutableStateOf<AnimatedImageDrawable?>(null) }
+
+    LaunchedEffect(animatedFile, maxAnimatedDimPx) {
+        animatedDrawable = withContext(Dispatchers.IO) {
+            try {
+                if (!animatedFile.exists()) return@withContext null
+                val source = ImageDecoder.createSource(animatedFile)
+                val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                    val w = info.size.width
+                    val h = info.size.height
+                    val maxDim = maxOf(w, h)
+                    if (maxDim > maxAnimatedDimPx && maxDim > 0) {
+                        val scale = maxAnimatedDimPx.toFloat() / maxDim.toFloat()
+                        decoder.setTargetSize(
+                            (w * scale).roundToInt().coerceAtLeast(1),
+                            (h * scale).roundToInt().coerceAtLeast(1)
+                        )
+                    }
+                }
+                drawable as? AnimatedImageDrawable
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w("ImageUtils", "Failed to decode animated drawable: ${e.message}")
+                null
+            }
+        }
+    }
+
+    val drawable = animatedDrawable ?: return staticPainter
+    return remember(drawable) { AnimatedDrawablePainter(drawable) }
+}
+
+@Composable
 fun rememberFullImageState(url: String?): AsyncImageState {
     if (url.isNullOrBlank()) return AsyncImageState.Empty
 
     val fullUrl = "full_$url"
     val cached = ImageCacheManager.getCachedImage(fullUrl)
-    var state by remember(url) { 
-        mutableStateOf<AsyncImageState>(
-            if (cached != null) AsyncImageState.Success(BitmapPainter(cached.bitmap.asImageBitmap()))
-            else AsyncImageState.Loading
-        ) 
-    }
+    var loadedEntry by remember(url) { mutableStateOf(cached) }
+    var failed by remember(url) { mutableStateOf(false) }
 
     LaunchedEffect(url) {
-        if (cached == null) {
+        if (loadedEntry == null) {
             val entry = ImageCacheManager.loadFullImage(url)
-            state = if (entry != null) {
-                AsyncImageState.Success(BitmapPainter(entry.bitmap.asImageBitmap()))
+            if (entry != null) {
+                loadedEntry = entry
             } else {
-                AsyncImageState.Failure
+                failed = true
             }
         }
     }
 
-    return state
+    val entry = loadedEntry
+    return when {
+        entry != null -> AsyncImageState.Success(rememberPainterForEntry(entry, maxAnimatedDimPx = 1024))
+        failed -> AsyncImageState.Failure
+        else -> AsyncImageState.Loading
+    }
 }
 
 // loads an image from a URL and returns a tri-state [AsyncImageState]
 // - [AsyncImageState.Empty]   — url was null / blank
 // - [AsyncImageState.Loading] — fetch in-flight
-// - [AsyncImageState.Success] — bitmap ready
+// - [AsyncImageState.Success] — bitmap or animated drawable ready
 // - [AsyncImageState.Failure] — network / decode error
 @Composable
 fun rememberAsyncImageState(url: String?): AsyncImageState {
     if (url.isNullOrBlank()) return AsyncImageState.Empty
 
     val cached = ImageCacheManager.getCachedImage(url)
-    var state by remember(url) { 
-        mutableStateOf<AsyncImageState>(
-            if (cached != null) AsyncImageState.Success(BitmapPainter(cached.bitmap.asImageBitmap()))
-            else AsyncImageState.Loading
-        ) 
-    }
+    var loadedEntry by remember(url) { mutableStateOf(cached) }
+    var failed by remember(url) { mutableStateOf(false) }
 
     LaunchedEffect(url) {
-        if (cached == null) {
+        if (loadedEntry == null) {
             val entry = ImageCacheManager.loadImage(url)
-            state = if (entry != null) {
-                AsyncImageState.Success(BitmapPainter(entry.bitmap.asImageBitmap()))
+            if (entry != null) {
+                loadedEntry = entry
             } else {
-                AsyncImageState.Failure
+                failed = true
             }
         }
     }
 
-    return state
+    val entry = loadedEntry
+    return when {
+        entry != null -> AsyncImageState.Success(rememberPainterForEntry(entry, maxAnimatedDimPx = 512))
+        failed -> AsyncImageState.Failure
+        else -> AsyncImageState.Loading
+    }
 }
 
 // loads a video thumbnail from a URL and returns a tri-state [AsyncImageState]

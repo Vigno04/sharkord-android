@@ -152,7 +152,7 @@ fun PinnedMessagesSheet(
                                     Text(text = authorName, color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Spacer(modifier = Modifier.height(2.dp))
                                     val pinPlain = remember(msg.content) {
-                                        HtmlCompat.fromHtml(msg.content, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+                                        com.sharkord.android.utils.MessageHtmlUtils.toPlainPreview(msg.content)
                                     }
                                     Text(text = pinPlain, color = textPrimary, fontSize = 14.sp)
                                 }

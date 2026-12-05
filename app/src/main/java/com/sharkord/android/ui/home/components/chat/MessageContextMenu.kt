@@ -118,13 +118,7 @@ fun MessageContextMenu(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
                 val context = androidx.compose.ui.platform.LocalContext.current
-                val sharedPrefs = remember { context.getSharedPreferences("emoji_reactions_prefs", android.content.Context.MODE_PRIVATE) }
-                val baseReactions = listOf("👍", "❤️", "😂", "🔥", "😮")
-                val recentReactions = remember {
-                    sharedPrefs.getString("recent_reactions", null)?.let {
-                        com.google.gson.Gson().fromJson<List<String>>(it, object : com.google.gson.reflect.TypeToken<List<String>>() {}.type)
-                    } ?: baseReactions
-                }
+                val recentReactions = remember { RecentEmojiPrefs.getRecentReactions(context) }
 
                 Row(
                     modifier = Modifier
@@ -142,11 +136,7 @@ fun MessageContextMenu(
                                 .clip(CircleShape)
                                 .clickable {
                                     onReactionClick(shortcode)
-                                    val updatedList = recentReactions.toMutableList()
-                                    updatedList.remove(shortcode)
-                                    updatedList.add(0, shortcode)
-                                    val limited = updatedList.take(15)
-                                    sharedPrefs.edit().putString("recent_reactions", com.google.gson.Gson().toJson(limited)).apply()
+                                    RecentEmojiPrefs.recordRecentReaction(context, shortcode)
                                     onClose()
                                 }
                                 .padding(8.dp)
@@ -186,7 +176,7 @@ fun MessageContextMenu(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         customEmojis.forEach { emoji ->
-                            val customUrl = "${SharkordClient.currentServerUrl}/public/${emoji.file?.name}"
+                            val customUrl = SharkordClient.getFileUrl(emoji.file)
                             val customPainter = rememberAsyncImagePainter(customUrl)
                             if (customPainter != null) {
                                 Image(
@@ -196,6 +186,7 @@ fun MessageContextMenu(
                                         .size(32.dp)
                                         .clip(RoundedCornerShape(4.dp))
                                         .clickable {
+                                            RecentEmojiPrefs.recordRecentCustomEmoji(context, emoji.name)
                                             onReactionClick(emoji.name)
                                             onClose()
                                         }
