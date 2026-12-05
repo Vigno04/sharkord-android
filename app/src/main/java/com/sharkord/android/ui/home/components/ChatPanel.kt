@@ -129,13 +129,21 @@ fun ChatPanel(
     }
 
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
-    // helper to close the keyboard
+    // helper to close the keyboard and emoji picker
     val dismissInputPanel = {
         if (isEmojiPickerOpen) {
             isEmojiPickerOpen = false
         }
+        focusManager.clearFocus()
         keyboardController?.hide()
+    }
+
+    LaunchedEffect(showMenuMessage, uiState.showPinnedMessages) {
+        if (showMenuMessage != null || uiState.showPinnedMessages) {
+            dismissInputPanel()
+        }
     }
 
     LaunchedEffect(isActive) {

@@ -108,6 +108,7 @@ fun MessageContextMenu(
                 modifier = Modifier
                     .padding(16.dp)
                     .navigationBarsPadding()
+                    .imePadding()
             ) {
                 // quick Reactions Selection Row
                 Text(
