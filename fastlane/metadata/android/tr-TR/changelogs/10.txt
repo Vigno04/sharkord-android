@@ -1,0 +1,4 @@
+- Sohbet arayüzü iyileştirmeleri: mesaj giriş çubuğu, ses oynatıcı ve ChatViewModel düzeltmeleri.
+- TypeToken genel imzasının silinmesine yönelik ProGuard/R8 düzeltmesi.
+- Sürüm iş akışı iyileştirmeleri ve ön sürüm iş akışı.
+- Genel hata düzeltmeleri ve performans iyileştirmeleri.

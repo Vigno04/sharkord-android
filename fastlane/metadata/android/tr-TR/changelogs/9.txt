@@ -1,0 +1,4 @@
+- R8 küçültme, kaynak küçültme ve eski yerel kütüphane paketleme ile APK boyutu optimizasyonu.
+- arm64-v8a, armeabi-v7a ve x86_64 için ayrı APK'lar ve ayrıca evrensel APK.
+- Google Play bağımlılık meta veri bloğu devre dışı bırakıldı.
+- Mağaza meta verileri güncellendi ve yerelleştirilmiş dize biçimlendirmesi düzeltildi.
