@@ -1,0 +1,4 @@
+- Gerçek zamanlı yüzen animasyonlarla sesli kanal emoji tepkileri.
+- Ses kontrolleri yeniden düzenlendi ve ses menüsüne sessize alma anahtarı eklendi.
+- Profil rengi özelleştirmesi ve uyumluluk düzeltmeleri.
+- Genel iyileştirmeler, performans iyileştirmeleri ve hata düzeltmeleri.

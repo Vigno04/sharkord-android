@@ -1,0 +1,2 @@
+- F-Droid'de ilk sürüm.
+- Genel iyileştirmeler ve hata düzeltmeleri.

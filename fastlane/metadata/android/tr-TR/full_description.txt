@@ -1,0 +1,13 @@
+Sharkord, tescilli sohbet platformlarına bağımsız bir alternatif olarak tasarlanmış, açık kaynaklı ve kendi sunucunuzda barındırabileceğiniz bir iletişim istemcisidir. Kendi Sharkord sunucunuza bağlanın; verilerinizin, sesli görüşmelerinizin ve sohbetlerinizin tam kontrolünü elinize alın.
+
+Özellikler:
+• Gerçek Zamanlı Metin Sohbeti: Genel veya özel metin kanallarında markdown biçimlendirme, bahsetmeler ve özel emoji desteğiyle sohbet edin.
+• Medya ve Ekler: Görselleri, videoları, sesli notları ve belgeleri yerleşik oynatma ve medya önizlemeleriyle paylaşın.
+• Düşük Gecikmeli Sesli Kanallar: Net ve düşük gecikmeli grup sesli iletişimi için WebRTC ve Mediasoup ile güçlendirilmiştir.
+• Görüntülü Arama ve Kamera Paylaşımı: Çok kullanıcılı ızgara görünümleri ve ön/arka kamera geçişiyle görüntülü görüşmelere katılın.
+• Ekran Paylaşımı: Yüksek çözünürlüklü masaüstü veya mobil ekran yayınlarını izleyin ya da kendi ekranınızı doğrudan Android'den yayınlayın.
+• Resim İçinde Resim (PiP): Diğer uygulamaları kullanırken ekran paylaşımlarını ve video akışlarını yüzen bir pencerede izlemeye devam edin.
+• Arka Planda Ses: Arka plan ses hizmetiyle kanallara göz atarken veya diğer uygulamaları kullanırken sesli kanallarda bağlı kalın.
+• Sunucu ve Kanal Yönetimi: Sunucu ayarlarını, rolleri, izinleri, davetleri ve kanal hiyerarşilerini hareket halindeyken yönetin.
+• Biyometrik Güvenlik: Parmak izi veya biyometrik kimlik doğrulama kullanarak uygulamaya güvenli erişim sağlayın.
+• Gizlilik Odaklı: Üçüncü taraf izleyici yok, analiz SDK'sı yok ve tamamen merkeziyetsiz iletişim sizin kontrolünüzde.

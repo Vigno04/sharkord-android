@@ -1,0 +1,1 @@
+Kendi sunucunuzda barındırılan, Discord benzeri açık kaynak sohbet uygulaması.
