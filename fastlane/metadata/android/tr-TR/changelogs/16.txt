@@ -1,0 +1,4 @@
+- Sohbet mesajlarında kullanıcı kaynaklı HTML kaçışlaması eklendi.
+- Boş sunucu/kanal parolaları artık boş metin yerine null olarak gönderiliyor.
+- Sürüm derlemelerinden hata ayıklama günlükleri kaldırıldı ve sunucu uyumluluk kontrolü güncellendi.
+- v0.2.6'daki Japonca yerelleştirmeyi içerir.

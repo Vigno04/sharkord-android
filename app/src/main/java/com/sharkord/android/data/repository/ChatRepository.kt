@@ -163,17 +163,28 @@ class ChatRepository {
         }
     }
 
-    // toggles a message's pinned state
-    suspend fun togglePin(messageId: Int): Result<Unit> {
+    // sets a message's pinned state. Server 0.0.35+ uses messages.setPinned;
+    // older servers (0.0.34) only expose messages.togglePin.
+    suspend fun setPinned(messageId: Int, pinned: Boolean): Result<Unit> {
         return try {
             val input = JsonObject().apply {
                 addProperty("messageId", messageId)
+                addProperty("pinned", pinned)
             }
-            webSocket.sendMutationAwait("messages.togglePin", input)
+            webSocket.sendMutationAwait("messages.setPinned", input)
             Result.success(Unit)
-        } catch (e: Exception) {
-            Log.e(TAG, "togglePin error: ${e.message}")
-            Result.failure(e)
+        } catch (newApiError: Exception) {
+            // Fallback for servers that do not implement messages.setPinned yet.
+            return try {
+                val legacyInput = JsonObject().apply {
+                    addProperty("messageId", messageId)
+                }
+                webSocket.sendMutationAwait("messages.togglePin", legacyInput)
+                Result.success(Unit)
+            } catch (legacyError: Exception) {
+                Log.e(TAG, "setPinned error: ${legacyError.message} (new API: ${newApiError.message})")
+                Result.failure(legacyError)
+            }
         }
     }
 

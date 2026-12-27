@@ -8,6 +8,23 @@ import androidx.core.text.HtmlCompat
  * emitting the U+FFFC object replacement character (￼).
  */
 object MessageHtmlUtils {
+    /**
+     * Escapes plain text before it is wrapped in Sharkord HTML markup.
+     * This prevents typed sequences such as `<String>` from being interpreted as tags.
+     */
+    fun escapeHtml(text: String): String = buildString(text.length) {
+        for (char in text) {
+            when (char) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&#39;")
+                else -> append(char)
+            }
+        }
+    }
+
     private val emojiSpanWithImgRegex = Regex(
         """<span\b[^>]*data-type=["']emoji["'][^>]*>\s*<img\b[^>]*>\s*</span>""",
         RegexOption.IGNORE_CASE

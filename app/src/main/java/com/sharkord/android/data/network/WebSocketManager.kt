@@ -297,7 +297,8 @@ class WebSocketManager(
             }
 
              override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.d(TAG, "WS Received: $text")
+                // Log only the payload size: chat content must not enter system logs.
+                Log.d(TAG, "WS Received (${text.length} chars)")
 
                 when (val response = TrpcProtocol.parseResponse(text)) {
                     is TrpcResponse.Success -> handleSuccess(response, webSocket)

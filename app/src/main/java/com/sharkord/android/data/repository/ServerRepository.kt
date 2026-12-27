@@ -350,8 +350,9 @@ class ServerRepository {
                 } else {
                     add("description", com.google.gson.JsonNull.INSTANCE)
                 }
-                if (settings.password != null) {
-                    addProperty("password", settings.password)
+                val password = settings.password?.takeIf { it.isNotEmpty() }
+                if (password != null) {
+                    addProperty("password", password)
                 } else {
                     add("password", com.google.gson.JsonNull.INSTANCE)
                 }

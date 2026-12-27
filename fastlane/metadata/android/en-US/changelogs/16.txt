@@ -1,0 +1,4 @@
+- Escape user-provided HTML in chat messages to prevent unintended formatting/injection.
+- Send null instead of empty string for blank server/channel passwords.
+- Remove debug logging from release builds and update server compatibility check.
+- Includes Japanese localization from v0.2.6.

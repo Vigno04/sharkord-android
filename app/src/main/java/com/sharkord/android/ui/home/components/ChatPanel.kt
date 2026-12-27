@@ -736,7 +736,7 @@ fun ChatPanel(
                 pinnedMessages = uiState.pinnedMessages,
                 users = users,
                 onClose = { viewModel.setPinnedMessagesVisible(false) },
-                onUnpin = { viewModel.togglePin(it) }
+                onUnpin = { viewModel.togglePin(it, false) }
             )
         }
 
@@ -758,7 +758,7 @@ fun ChatPanel(
                     showMenuMessage = null
                 },
                 onReply = { viewModel.setReplyTarget(msg) },
-                onTogglePin = { viewModel.togglePin(msg.id) },
+                onTogglePin = { viewModel.togglePin(msg.id, !msg.pinned) },
                 onEdit = { viewModel.setEditingMessage(msg) },
                 onDelete = { viewModel.submitDelete(msg.id) },
                 onDownloadFile = { file -> viewModel.downloadFile(context, file) },

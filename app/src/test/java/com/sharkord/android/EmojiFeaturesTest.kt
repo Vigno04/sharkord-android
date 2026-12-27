@@ -114,6 +114,15 @@ class EmojiFeaturesTest {
     }
 
     @Test
+    fun messageHtmlUtils_escapesPlainTextBeforeAddingMarkup() {
+        assertEquals(
+            "List&lt;String&gt; names &amp; if a &lt;b then c",
+            MessageHtmlUtils.escapeHtml("List<String> names & if a <b then c")
+        )
+        assertEquals("&quot;quoted&quot; &#39;text&#39;", MessageHtmlUtils.escapeHtml("\"quoted\" 'text'"))
+    }
+
+    @Test
     fun extractEmojiShortcodeQuery_handlesValidAndInvalidInputs() {
         assertEquals(0 to "gr", extractEmojiShortcodeQuery(":gr"))
         assertEquals(6 to "smile", extractEmojiShortcodeQuery("hello :smile"))

@@ -366,11 +366,14 @@ fun ChatInputBar(
     }
 
     val processMentionsAndSend: (String) -> Unit = { rawText ->
-        var processedText = rawText
+        // Escape plain text before adding our own HTML markup. Otherwise the server
+        // treats typed '<...>' sequences as tags and drops them.
+        var processedText = MessageHtmlUtils.escapeHtml(rawText)
         // Replace role mentions first
         val sortedRoles = roles.sortedByDescending { it.name.length }
         sortedRoles.forEach { role ->
-            val roleRegex = Regex("(?<=^|\\s)@${Regex.escape(role.name)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
+            val escapedRoleName = MessageHtmlUtils.escapeHtml(role.name)
+            val roleRegex = Regex("(?<=^|\\s)@${Regex.escape(escapedRoleName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
             processedText = processedText.replace(roleRegex) { matchResult ->
                 """<span data-type="role-mention" class="role-mention" data-role-id="${role.id}">${matchResult.value}</span>"""
             }
@@ -378,7 +381,8 @@ fun ChatInputBar(
         // Replace user mentions
         val sortedUsers = users.sortedByDescending { it.name.length }
         sortedUsers.forEach { user ->
-            val mentionRegex = Regex("(?<=^|\\s)@${Regex.escape(user.name)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
+            val escapedUserName = MessageHtmlUtils.escapeHtml(user.name)
+            val mentionRegex = Regex("(?<=^|\\s)@${Regex.escape(escapedUserName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
             processedText = processedText.replace(mentionRegex) { matchResult ->
                 """<span data-type="mention" class="mention" data-user-id="${user.id}">${matchResult.value}</span>"""
             }
@@ -386,7 +390,8 @@ fun ChatInputBar(
         // Replace channel references
         val sortedChannels = channels.filter { !it.isDm }.sortedByDescending { it.name.length }
         sortedChannels.forEach { channel ->
-            val channelRegex = Regex("(?<=^|\\s)#${Regex.escape(channel.name)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
+            val escapedChannelName = MessageHtmlUtils.escapeHtml(channel.name)
+            val channelRegex = Regex("(?<=^|\\s)#${Regex.escape(escapedChannelName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
             processedText = processedText.replace(channelRegex) { matchResult ->
                 """<span data-type="channel-reference" class="channel-reference" data-channel-id="${channel.id}">${matchResult.value}</span>"""
             }
