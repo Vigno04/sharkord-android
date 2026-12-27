@@ -112,37 +112,58 @@ fun ServerSettingsScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            SecondaryScrollableTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = bgColor,
-                contentColor = primaryText,
-                edgePadding = 16.dp,
-                indicator = {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
-                        color = accentColor
-                    )
-                },
-                divider = { HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f)) }
+            val tabListState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(pagerState.currentPage) {
+                tabListState.animateScrollToItem(pagerState.currentPage.coerceAtLeast(0))
+            }
+
+            androidx.compose.foundation.lazy.LazyRow(
+                state = tabListState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                tabs.forEachIndexed { index, titleRes ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(index)
-                            }
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(titleRes),
-                                color = if (pagerState.currentPage == index) foregroundText else primaryText.copy(alpha = 0.7f),
-                                fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
+                items(tabs.size) { index ->
+                    val titleRes = tabs[index]
+                    val isSelected = pagerState.currentPage == index
+                    val pillBg by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) accentColor else cardColor,
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        label = "serverTabBg"
                     )
+                    val pillText by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) Color.White else primaryText.copy(alpha = 0.78f),
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        label = "serverTabText"
+                    )
+                    val pillBorder by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) accentColor else foregroundText.copy(alpha = 0.08f),
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        label = "serverTabBorder"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(pillBg)
+                            .border(1.dp, pillBorder, RoundedCornerShape(20.dp))
+                            .clickable {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(titleRes),
+                            color = pillText,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.07f))
 
             Box(modifier = Modifier.fillMaxSize()) {
                 HorizontalPager(
@@ -365,6 +386,16 @@ fun ServerGeneralTab(
                 description = stringResource(R.string.settings_allowNewUsersDesc),
                 checked = adminSettings.allowNewUsers,
                 onCheckedChange = { viewModel.updateAdminSettings(adminSettings.copy(allowNewUsers = it)) },
+                foregroundText = foregroundText,
+                primaryText = primaryText,
+                accentColor = accentColor
+            )
+            HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 8.dp))
+            AdminSwitch(
+                title = stringResource(R.string.settings_allowRecoveryCodesLabel),
+                description = stringResource(R.string.settings_allowRecoveryCodesDesc),
+                checked = adminSettings.allowRecoveryCodes,
+                onCheckedChange = { viewModel.updateAdminSettings(adminSettings.copy(allowRecoveryCodes = it)) },
                 foregroundText = foregroundText, primaryText = primaryText, accentColor = accentColor
             )
 
@@ -570,7 +601,8 @@ fun RoleEditor(
         "SEND_MESSAGES", "REACT_TO_MESSAGES", "PIN_MESSAGES", "UPLOAD_FILES", 
         "JOIN_VOICE_CHANNELS", "SHARE_SCREEN", "ENABLE_WEBCAM", "SEND_VOICE_REACTION",
         "MANAGE_CHANNELS", "MANAGE_CHANNEL_PERMISSIONS", "MANAGE_CATEGORIES", 
-        "MANAGE_ROLES", "MANAGE_EMOJIS", "MANAGE_SETTINGS", "MANAGE_USERS", "MOVE_MEMBERS",
+        "MANAGE_ROLES", "MANAGE_EMOJIS", "MANAGE_SETTINGS", "MANAGE_RATE_LIMITS",
+        "MANAGE_USERS", "RESET_USER_PASSWORDS", "MOVE_MEMBERS",
         "MANAGE_MESSAGES", "MANAGE_STORAGE", "MANAGE_INVITES", "MANAGE_UPDATES", 
         "MANAGE_PLUGINS", "MANAGE_PLUGIN_PERMISSIONS", "USE_PLUGINS", "VIEW_USER_SENSITIVE_DATA"
     )
@@ -583,13 +615,19 @@ fun RoleEditor(
         "#FFFFFF", "#2B2B2B"
     )
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = cardColor,
-        modifier = Modifier.fillMaxHeight(0.9f)
+        sheetState = sheetState,
+        containerColor = cardColor
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),

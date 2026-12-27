@@ -18,10 +18,49 @@ import kotlinx.coroutines.flow.MutableStateFlow
 // ```
 object SharkordClient {
 
-    // shared OkHttpClient instance with appropriate timeouts and keepalive
+    // Optional User-Agent captured from in-app WebView when completing reverse-proxy / browser verification,
+    // so session cookies bound to the WebView User-Agent remain valid on OkHttp requests.
+    @Volatile
+    var webViewUserAgent: String? = null
+
+    // shared OkHttpClient instance with appropriate timeouts, keepalive, and WebView cookie bridge
     // note: readTimeout and writeTimeout are set to 0 (disabled) to prevent the WebSocket
     // reader from timing out during prolonged idle periods
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(WebViewCookieJar())
+        .addInterceptor { chain ->
+            val ua = webViewUserAgent
+            val request = if (!ua.isNullOrBlank() && chain.request().header("User-Agent") == null) {
+                chain.request().newBuilder().header("User-Agent", ua).build()
+            } else {
+                chain.request()
+            }
+            val response = chain.proceed(request)
+
+            // Detect reverse-proxy SSO / CAPTCHA / auth gates on ANY request to the active Sharkord server
+            val serverBase = currentServerUrl
+            val serverHost = serverBase?.let {
+                try { android.net.Uri.parse(it).host } catch (_: Exception) { null }
+            }
+            val reqHost = request.url.host
+            val isServerRequest = !serverHost.isNullOrBlank() && reqHost.equals(serverHost, ignoreCase = true)
+            val isWsUpgrade = request.header("Upgrade").equals("websocket", ignoreCase = true)
+
+            if (isServerRequest && !isWsUpgrade) {
+                val contentType = response.header("Content-Type").orEmpty()
+                val isHtml = contentType.contains("text/html", ignoreCase = true)
+                val isProxyStatus = response.code in listOf(401, 403, 407, 503)
+                val isNonJsonAuthBlock = isProxyStatus && !contentType.contains("application/json", ignoreCase = true)
+
+                if ((isHtml && response.code in listOf(200, 302, 401, 403, 407, 429, 503)) || isNonJsonAuthBlock) {
+                    requestProxyAuth(serverBase) {
+                        webSocket.forceReconnect()
+                    }
+                }
+            }
+
+            response
+        }
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
         .writeTimeout(0, TimeUnit.SECONDS)
@@ -82,6 +121,33 @@ object SharkordClient {
 
     // emits channel IDs that have been explicitly marked as read by the user (e.g. via notification)
     val channelReadEvents = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 64)
+
+    // Global in-app proxy / SSO / challenge verification state observed by MainActivity
+    private val _proxyAuthUrl = MutableStateFlow<String?>(null)
+    val proxyAuthUrl: kotlinx.coroutines.flow.StateFlow<String?> = _proxyAuthUrl
+    @Volatile
+    private var pendingAfterProxyAuth: (() -> Unit)? = null
+
+    fun requestProxyAuth(url: String, onCompleted: () -> Unit) {
+        if (_proxyAuthUrl.value != null) return
+        pendingAfterProxyAuth = onCompleted
+        _proxyAuthUrl.value = url
+    }
+
+    fun completeProxyAuth() {
+        try {
+            android.webkit.CookieManager.getInstance().flush()
+        } catch (_: Exception) {}
+        _proxyAuthUrl.value = null
+        val retry = pendingAfterProxyAuth
+        pendingAfterProxyAuth = null
+        retry?.invoke()
+    }
+
+    fun cancelProxyAuth() {
+        _proxyAuthUrl.value = null
+        pendingAfterProxyAuth = null
+    }
 
     // initializes the client with an Android Context (required for SessionManager)
     // call this once from Application.onCreate() or the first Activity

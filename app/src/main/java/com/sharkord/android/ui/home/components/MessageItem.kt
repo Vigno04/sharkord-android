@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.res.stringResource
+import com.sharkord.android.R
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -240,24 +243,78 @@ fun MessageItem(
         }
     }
 
-    val textWithTokens = remember(preProcessedHtml) {
-        HtmlCompat.fromHtml(preProcessedHtml, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
+    val (spannedHtml, textWithTokens, trimStartOffset) = remember(preProcessedHtml) {
+        val spanned = HtmlCompat.fromHtml(preProcessedHtml, HtmlCompat.FROM_HTML_MODE_COMPACT)
+        val rawStr = spanned.toString()
+        val start = rawStr.indexOfFirst { !it.isWhitespace() }.let { if (it == -1) rawStr.length else it }
+        val end = rawStr.indexOfLast { !it.isWhitespace() }.let { if (it == -1) start else it + 1 }
+        Triple(spanned, rawStr.substring(start, end), start)
     }
 
     val accentColor = SharkordTheme.colors.accentColor
     val accentBgColor = SharkordTheme.colors.accentColor.copy(alpha = 0.15f)
+    val codeBgColor = SharkordTheme.colors.foregroundText.copy(alpha = 0.10f)
 
     val isCustomEmojiOnly = remember(textWithTokens) {
         tokenRegex.replace(textWithTokens, "").trim().isEmpty()
     }
 
-    val (annotatedContent, inlineContentMap) = remember(textWithTokens, isCustomEmojiOnly, accentColor, accentBgColor, roles, users) {
+    val (annotatedContent, inlineContentMap) = remember(spannedHtml, textWithTokens, trimStartOffset, isCustomEmojiOnly, accentColor, accentBgColor, codeBgColor, roles, users) {
         val inlineMap = mutableMapOf<String, InlineTextContent>()
+        val styleSpans = spannedHtml.getSpans(0, spannedHtml.length, Any::class.java)
+            .mapNotNull { span ->
+                val s = spannedHtml.getSpanStart(span) - trimStartOffset
+                val e = spannedHtml.getSpanEnd(span) - trimStartOffset
+                if (e <= s) return@mapNotNull null
+                val composeStyle = when (span) {
+                    is android.text.style.StyleSpan -> when (span.style) {
+                        android.graphics.Typeface.BOLD -> androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)
+                        android.graphics.Typeface.ITALIC -> androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                        android.graphics.Typeface.BOLD_ITALIC -> androidx.compose.ui.text.SpanStyle(
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        )
+                        else -> null
+                    }
+                    is android.text.style.TypefaceSpan -> if (span.family == "monospace") {
+                        androidx.compose.ui.text.SpanStyle(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            background = codeBgColor
+                        )
+                    } else null
+                    is android.text.style.StrikethroughSpan -> androidx.compose.ui.text.SpanStyle(
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                    )
+                    is android.text.style.UnderlineSpan -> androidx.compose.ui.text.SpanStyle(
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
+                    )
+                    else -> null
+                }
+                composeStyle?.let { Triple(s, e, it) }
+            }
+
         val annotated = buildAnnotatedString {
+            fun appendStyledSegment(segStart: Int, segEnd: Int) {
+                if (segEnd <= segStart) return
+                val outStart = length
+                appendSegmentWithMentions(textWithTokens.substring(segStart, segEnd), roles, users, accentColor, accentBgColor)
+                for ((spanStart, spanEnd, spanStyle) in styleSpans) {
+                    val overlapStart = maxOf(segStart, spanStart)
+                    val overlapEnd = minOf(segEnd, spanEnd)
+                    if (overlapEnd > overlapStart) {
+                        addStyle(
+                            style = spanStyle,
+                            start = outStart + (overlapStart - segStart),
+                            end = outStart + (overlapEnd - segStart)
+                        )
+                    }
+                }
+            }
+
             var lastIndex = 0
             
             combinedTokenRegex.findAll(textWithTokens).forEach { matchResult ->
-                appendSegmentWithMentions(textWithTokens.substring(lastIndex, matchResult.range.first), roles, users, accentColor, accentBgColor)
+                appendStyledSegment(lastIndex, matchResult.range.first)
 
                 val type = matchResult.groupValues[1]
                 if (type == "EMOJI") {
@@ -340,7 +397,7 @@ fun MessageItem(
 
                 lastIndex = matchResult.range.last + 1
             }
-            appendSegmentWithMentions(textWithTokens.substring(lastIndex), roles, users, accentColor, accentBgColor)
+            appendStyledSegment(lastIndex, textWithTokens.length)
         }
         annotated to inlineMap
     }
@@ -850,9 +907,30 @@ fun MessageItem(
                     }
                 }
 
-                if (!message.metadata.isNullOrEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    message.metadata.forEach { meta ->
+                if (!message.metadata.isNullOrEmpty() && !SharkordClient.session.disableEmbeds) {
+                    var hiddenEmbedKeys by remember(message.id) {
+                        mutableStateOf(SharkordClient.session.getHiddenEmbeds())
+                    }
+                    var isEmbedsExpanded by remember(message.id) {
+                        mutableStateOf(
+                            SharkordClient.session.alwaysShowAllEmbeds ||
+                                SharkordClient.session.getExpandedEmbedMessages().contains(message.id.toString())
+                        )
+                    }
+
+                    val indexedEmbeds = message.metadata.mapIndexed { idx, meta ->
+                        val embedKey = "${message.id}:${meta.url.ifBlank { idx.toString() }}"
+                        embedKey to meta
+                    }.filter { (embedKey, _) -> embedKey !in hiddenEmbedKeys }
+
+                    val shownEmbeds = if (isEmbedsExpanded) indexedEmbeds else indexedEmbeds.take(1)
+                    val collapsedCount = indexedEmbeds.size - shownEmbeds.size
+
+                    if (shownEmbeds.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+
+                    shownEmbeds.forEach { (embedKey, meta) ->
                         val isImageOnlyMedia = meta.kind == "media" && meta.mediaType == "image"
                         val openGraphImageUrl = meta.images?.firstOrNull() ?: meta.url.takeIf { meta.mediaType == "image" }
                         val hasTextContent = !meta.title.isNullOrBlank() || !meta.description.isNullOrBlank() || !meta.siteName.isNullOrBlank()
@@ -895,9 +973,29 @@ fun MessageItem(
                                     )
                                     else -> Text(text = "🖼️", fontSize = 24.sp)
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.55f))
+                                        .clickable {
+                                            SharkordClient.session.addHiddenEmbed(embedKey)
+                                            hiddenEmbedKeys = hiddenEmbedKeys + embedKey
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.common_hideEmbed),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         } else if ((meta.kind == "open_graph" && hasTextContent) || meta.kind == "fallback") {
-                            Column(
+                            Box(
                                 modifier = Modifier
                                     .padding(top = 4.dp)
                                     .fillMaxWidth(0.9f)
@@ -919,7 +1017,7 @@ fun MessageItem(
                                         .background(SharkordTheme.colors.accentColor)
                                     )
                                     
-                                    Column(modifier = Modifier.padding(12.dp)) {
+                                    Column(modifier = Modifier.weight(1f).padding(12.dp)) {
                                         if (!meta.siteName.isNullOrBlank()) {
                                             Text(
                                                 text = meta.siteName,
@@ -982,8 +1080,43 @@ fun MessageItem(
                                         }
                                     }
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(6.dp)
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(SharkordTheme.colors.bgColor.copy(alpha = 0.65f))
+                                        .clickable {
+                                            SharkordClient.session.addHiddenEmbed(embedKey)
+                                            hiddenEmbedKeys = hiddenEmbedKeys + embedKey
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.common_hideEmbed),
+                                        tint = textSecondary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
                             }
                         }
+                    }
+
+                    if (collapsedCount > 0) {
+                        Text(
+                            text = stringResource(R.string.common_showMoreEmbeds, collapsedCount),
+                            color = SharkordTheme.colors.accentColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .clickable {
+                                    SharkordClient.session.addExpandedEmbedMessage(message.id.toString())
+                                    isEmbedsExpanded = true
+                                }
+                        )
                     }
                 }
 

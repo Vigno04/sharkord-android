@@ -605,11 +605,14 @@ fun ChatPanel(
                     }
 
                     if (editing != null) {
-                        viewModel.submitEdit(editing.id, processedText)
+                        viewModel.submitEdit(editing.id, processedText) {
+                            inputText = TextFieldValue("")
+                        }
                     } else {
-                        viewModel.sendMessage(processedText)
+                        viewModel.sendMessage(processedText) {
+                            inputText = TextFieldValue("")
+                        }
                     }
-                    inputText = TextFieldValue("")
                 },
                 onCancelReply = { viewModel.setReplyTarget(null) },
                 onCancelEdit = { viewModel.setEditingMessage(null) },

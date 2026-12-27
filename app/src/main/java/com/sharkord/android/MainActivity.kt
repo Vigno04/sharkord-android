@@ -66,13 +66,15 @@ class MainActivity : FragmentActivity() {
                 var showUpdateDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
                 androidx.compose.runtime.LaunchedEffect(Unit) {
-                    val info = com.sharkord.android.utils.UpdateManager.checkForUpdates(context)
-                    if (info != null && info.hasUpdate) {
-                        val neverRemindGlobal = prefs.getBoolean("never_remind_updates", false)
-                        val skippedVersion = prefs.getString("skip_update_version", null)
-                        if (!neverRemindGlobal && skippedVersion != info.latestVersion) {
-                            updateInfo = info
-                            showUpdateDialog = true
+                    val neverRemindGlobal = prefs.getBoolean("never_remind_updates", false)
+                    if (!neverRemindGlobal) {
+                        val info = com.sharkord.android.utils.UpdateManager.checkForUpdates(context)
+                        if (info != null && info.hasUpdate) {
+                            val skippedVersion = prefs.getString("skip_update_version", null)
+                            if (skippedVersion != info.latestVersion) {
+                                updateInfo = info
+                                showUpdateDialog = true
+                            }
                         }
                     }
                 }
@@ -131,6 +133,15 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         }
+                    )
+                }
+
+                val proxyAuthUrl by com.sharkord.android.data.network.SharkordClient.proxyAuthUrl.collectAsState()
+                if (!proxyAuthUrl.isNullOrBlank()) {
+                    com.sharkord.android.ui.components.ProxyAuthWebViewDialog(
+                        url = proxyAuthUrl!!,
+                        onDone = { com.sharkord.android.data.network.SharkordClient.completeProxyAuth() },
+                        onCancel = { com.sharkord.android.data.network.SharkordClient.cancelProxyAuth() }
                     )
                 }
 

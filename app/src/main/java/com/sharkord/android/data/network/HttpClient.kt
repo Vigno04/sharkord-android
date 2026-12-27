@@ -33,9 +33,9 @@ class SharkordHttpClient(private val client: OkHttpClient) {
     // public API
 
     // post /login — authenticate with identity and password
-    // @return [Result.success] with the JWT token string on success,
+    // @return [Result.success] with the [LoginResponse] (token + optional recoveryCode) on success,
     // [Result.failure] with a descriptive [SharkordApiException] on failure
-    suspend fun login(serverUrl: String, identity: String, password: String): Result<String> {
+    suspend fun login(serverUrl: String, identity: String, password: String): Result<LoginResponse> {
         val cleanUrl = serverUrl.trimEnd('/')
         val requestUrl = "$cleanUrl/login"
         val requestBody = gson.toJson(LoginRequest(identity, password))
@@ -48,6 +48,17 @@ class SharkordHttpClient(private val client: OkHttpClient) {
         return try {
             val response = client.awaitCall(request)
             val body = response.body?.string()
+            val contentType = response.header("Content-Type").orEmpty()
+
+            if (isHtmlChallengeResponse(response.code, contentType, body)) {
+                return Result.failure(
+                    ProxyAuthChallengeException(
+                        challengeUrl = response.request.url.toString(),
+                        message = "Server requires browser verification or proxy login",
+                        httpCode = response.code
+                    )
+                )
+            }
 
             if (!response.isSuccessful || body == null) {
                 // try to parse validation errors from the server
@@ -66,7 +77,7 @@ class SharkordHttpClient(private val client: OkHttpClient) {
             val loginResponse = gson.fromJson(body, LoginResponse::class.java)
             if (loginResponse.success && loginResponse.token != null) {
                 Log.d(TAG, "Login successful, token obtained")
-                Result.success(loginResponse.token)
+                Result.success(loginResponse)
             } else {
                 val errorMsg = loginResponse.error
                     ?: loginResponse.errors?.values?.firstOrNull()
@@ -84,6 +95,76 @@ class SharkordHttpClient(private val client: OkHttpClient) {
         }
     }
 
+    // post /reset-password — reset account password using a personal recovery code or admin reset code
+    suspend fun resetPassword(
+        serverUrl: String,
+        identity: String,
+        code: String,
+        password: String
+    ): Result<LoginResponse> {
+        val cleanUrl = serverUrl.trimEnd('/')
+        val requestUrl = "$cleanUrl/reset-password"
+        val requestBody = gson.toJson(
+            com.sharkord.android.data.model.ResetPasswordRequest(identity, code, password)
+        )
+
+        val request = Request.Builder()
+            .url(requestUrl)
+            .post(requestBody.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        return try {
+            val response = client.awaitCall(request)
+            val body = response.body?.string()
+
+            if (response.code == 429) {
+                return Result.failure(SharkordApiException("Too many attempts. Please try again later.", 429))
+            }
+
+            val contentType = response.header("Content-Type").orEmpty()
+            if (isHtmlChallengeResponse(response.code, contentType, body)) {
+                return Result.failure(
+                    ProxyAuthChallengeException(
+                        challengeUrl = response.request.url.toString(),
+                        message = "Server requires browser verification or proxy login",
+                        httpCode = response.code
+                    )
+                )
+            }
+
+            if (!response.isSuccessful || body == null) {
+                if (body != null) {
+                    try {
+                        val parsed = gson.fromJson(body, LoginResponse::class.java)
+                        val errorMsg = parsed.error
+                            ?: parsed.errors?.values?.firstOrNull()
+                            ?: "Password reset failed (HTTP ${response.code})"
+                        return Result.failure(SharkordApiException(errorMsg, response.code))
+                    } catch (_: Exception) { /* fall through */ }
+                }
+                return Result.failure(SharkordApiException("Password reset failed (HTTP ${response.code})", response.code))
+            }
+
+            val parsed = gson.fromJson(body, LoginResponse::class.java)
+            if (parsed.token != null) {
+                Result.success(parsed)
+            } else {
+                val errorMsg = parsed.error
+                    ?: parsed.errors?.values?.firstOrNull()
+                    ?: "Password reset failed"
+                Result.failure(SharkordApiException(errorMsg))
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Log.e(TAG, "Reset password network error: ${e.message}")
+            Result.failure(SharkordApiException("Network error: ${e.message}", cause = e))
+        } catch (e: Exception) {
+            Log.e(TAG, "Reset password error", e)
+            Result.failure(SharkordApiException("Unexpected error: ${e.message}", cause = e))
+        }
+    }
+
     // get /info — fetch server metadata (name, description, logo, version)
     suspend fun fetchServerInfo(serverUrl: String): Result<ServerInfoResponse> {
         val cleanUrl = serverUrl.trimEnd('/')
@@ -97,6 +178,19 @@ class SharkordHttpClient(private val client: OkHttpClient) {
         return try {
             val response = client.awaitCall(request)
             val body = response.body?.string()
+            val contentType = response.header("Content-Type").orEmpty()
+
+            if (isHtmlChallengeResponse(response.code, contentType, body) ||
+                response.code in listOf(401, 403, 407, 503)
+            ) {
+                return Result.failure(
+                    ProxyAuthChallengeException(
+                        challengeUrl = cleanUrl,
+                        message = "Server requires browser verification or proxy login",
+                        httpCode = response.code
+                    )
+                )
+            }
 
             if (!response.isSuccessful || body == null) {
                 return Result.failure(
@@ -252,6 +346,17 @@ class SharkordHttpClient(private val client: OkHttpClient) {
         }
     }
 
+    // Detects HTML responses from a reverse-proxy auth gate or browser verification page
+    // (e.g., Cloudflare Access/Turnstile, Authelia, Authentik, Pangolin) instead of Sharkord JSON.
+    private fun isHtmlChallengeResponse(code: Int, contentType: String, body: String?): Boolean {
+        val trimmed = body?.trimStart().orEmpty()
+        val looksLikeHtml = contentType.contains("text/html", ignoreCase = true) ||
+            trimmed.startsWith("<!DOCTYPE", ignoreCase = true) ||
+            trimmed.startsWith("<html", ignoreCase = true)
+        if (!looksLikeHtml) return false
+        return code in listOf(200, 302, 401, 403, 407, 429, 503)
+    }
+
     // internal Utilities
 
     // bridge from OkHttp's callback-based API to Kotlin coroutines
@@ -286,3 +391,11 @@ class SharkordApiException(
     val httpCode: Int? = null,
     cause: Throwable? = null
 ) : Exception(message, cause)
+
+// thrown when the server or reverse proxy returns an HTML auth/verification page
+// so the app can present a visible in-app WebView for the user to complete it
+class ProxyAuthChallengeException(
+    val challengeUrl: String,
+    message: String,
+    val httpCode: Int
+) : Exception(message)

@@ -156,6 +156,14 @@ class SessionManager(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_GAIN_CONTROL, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_GAIN_CONTROL, value).apply()
 
+    var stereoInput: Boolean
+        get() = prefs.getBoolean(KEY_STEREO_INPUT, false)
+        set(value) = prefs.edit().putBoolean(KEY_STEREO_INPUT, value).apply()
+
+    var microphoneBitrate: Int
+        get() = prefs.getInt(KEY_MICROPHONE_BITRATE, 128)
+        set(value) = prefs.edit().putInt(KEY_MICROPHONE_BITRATE, value).apply()
+
     var defaultCamera: String
         get() = prefs.getString(KEY_DEFAULT_CAMERA, "Front") ?: "Front"
         set(value) = prefs.edit().putString(KEY_DEFAULT_CAMERA, value).apply()
@@ -187,6 +195,10 @@ class SessionManager(context: Context) {
     var screenShareFps: Int
         get() = prefs.getInt(KEY_SCREEN_SHARE_FPS, 30)
         set(value) = prefs.edit().putInt(KEY_SCREEN_SHARE_FPS, value).apply()
+
+    var screenDegradationPreference: String
+        get() = prefs.getString(KEY_SCREEN_DEGRADATION_PREFERENCE, "auto") ?: "auto"
+        set(value) = prefs.edit().putString(KEY_SCREEN_DEGRADATION_PREFERENCE, value).apply()
 
     fun getVideoCodec(supportedCodecs: List<String>): String {
         val saved = prefs.getString(KEY_VIDEO_CODEC, null)
@@ -225,6 +237,38 @@ class SessionManager(context: Context) {
         get() = prefs.getBoolean(KEY_ENABLE_FLOATING_PIP, false)
         set(value) = prefs.edit().putBoolean(KEY_ENABLE_FLOATING_PIP, value).apply()
 
+    var alwaysShowAllEmbeds: Boolean
+        get() = prefs.getBoolean(KEY_ALWAYS_SHOW_ALL_EMBEDS, false)
+        set(value) = prefs.edit().putBoolean(KEY_ALWAYS_SHOW_ALL_EMBEDS, value).apply()
+
+    var disableEmbeds: Boolean
+        get() = prefs.getBoolean(KEY_DISABLE_EMBEDS, false)
+        set(value) = prefs.edit().putBoolean(KEY_DISABLE_EMBEDS, value).apply()
+
+    fun getHiddenEmbeds(): Set<String> =
+        prefs.getStringSet(KEY_HIDDEN_EMBEDS, emptySet())?.toSet() ?: emptySet()
+
+    fun addHiddenEmbed(key: String) {
+        val updated = getHiddenEmbeds().toMutableSet()
+        if (updated.size > 500) {
+            updated.remove(updated.first())
+        }
+        updated.add(key)
+        prefs.edit().putStringSet(KEY_HIDDEN_EMBEDS, updated).apply()
+    }
+
+    fun getExpandedEmbedMessages(): Set<String> =
+        prefs.getStringSet(KEY_EXPANDED_EMBED_MESSAGES, emptySet())?.toSet() ?: emptySet()
+
+    fun addExpandedEmbedMessage(messageId: String) {
+        val updated = getExpandedEmbedMessages().toMutableSet()
+        if (updated.size > 500) {
+            updated.remove(updated.first())
+        }
+        updated.add(messageId)
+        prefs.edit().putStringSet(KEY_EXPANDED_EMBED_MESSAGES, updated).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "sharkord_prefs"
         private const val KEY_TOKEN = "login_token"
@@ -241,6 +285,8 @@ class SessionManager(context: Context) {
         private const val KEY_ECHO_CANCELLATION = "echo_cancellation"
         private const val KEY_NOISE_SUPPRESSION = "noise_suppression"
         private const val KEY_AUTO_GAIN_CONTROL = "auto_gain_control"
+        private const val KEY_STEREO_INPUT = "stereo_input"
+        private const val KEY_MICROPHONE_BITRATE = "microphone_bitrate"
         private const val KEY_DEFAULT_CAMERA = "default_camera"
         private const val KEY_FRONT_VIDEO_RESOLUTION = "front_video_resolution"
         private const val KEY_FRONT_VIDEO_FPS = "front_video_fps"
@@ -249,10 +295,15 @@ class SessionManager(context: Context) {
         private const val KEY_MIRROR_FRONT_CAMERA = "mirror_front_camera"
         private const val KEY_SCREEN_SHARE_RESOLUTION = "screen_share_resolution"
         private const val KEY_SCREEN_SHARE_FPS = "screen_share_fps"
+        private const val KEY_SCREEN_DEGRADATION_PREFERENCE = "screen_degradation_preference"
         private const val KEY_VIDEO_CODEC = "video_codec"
         private const val KEY_COMPRESS_MEDIA = "compress_media"
         private const val KEY_MEDIA_CODEC = "app_media_codec"
         private const val KEY_MEDIA_QUALITY = "app_media_quality"
         private const val KEY_ENABLE_FLOATING_PIP = "enable_floating_pip"
+        private const val KEY_ALWAYS_SHOW_ALL_EMBEDS = "always_show_all_embeds"
+        private const val KEY_DISABLE_EMBEDS = "disable_embeds"
+        private const val KEY_HIDDEN_EMBEDS = "hidden_embeds"
+        private const val KEY_EXPANDED_EMBED_MESSAGES = "expanded_embed_messages"
     }
 }

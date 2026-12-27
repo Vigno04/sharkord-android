@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ fun AttachmentMenu(
     onCameraClick: () -> Unit,
     onGalleryClick: () -> Unit,
     onFilesClick: () -> Unit,
-    onLocationClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cardColor = SharkordTheme.colors.cardColor
@@ -57,12 +55,6 @@ fun AttachmentMenu(
             label = "Files",
             onClick = onFilesClick,
             color = Color(0xFF2196F3)
-        )
-        AttachmentMenuItem(
-            icon = Icons.Default.LocationOn,
-            label = "Location",
-            onClick = onLocationClick,
-            color = Color(0xFF4CAF50)
         )
     }
 }

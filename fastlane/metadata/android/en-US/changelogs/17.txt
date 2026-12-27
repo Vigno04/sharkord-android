@@ -1,0 +1,5 @@
+- Added Markdown formatting when sending messages and HTML rich-text rendering for incoming messages (bold, italic, strikethrough, inline code, and code blocks).
+- Added Sharkord v0.0.34 & v0.0.35 features: account recovery codes & password reset, MANAGE_RATE_LIMITS / RESET_USER_PASSWORDS permissions, link embed controls (hide individual embeds, expand extra previews, always show/disable settings), stereo microphone & audio bitrate settings, screen-share degradation preference, and live server icon refresh.
+- Added in-app WebView verification for servers behind reverse-proxy SSO or browser challenges with automatic completion detection.
+- Fixed F-Droid review items: localized call notification & icon, offline message draft preservation, startup update check toggle, prevented loopback stream consumption, mic permission denied dialog, and removed unimplemented location button.
+- Modernized Login and Settings UI with dynamic server-logo ambient glow, smooth transitions, and completed Italian translations.

@@ -132,4 +132,24 @@ class EmojiFeaturesTest {
         assertNull(extractEmojiShortcodeQuery("hello :smile: "))
         assertNull(extractEmojiShortcodeQuery("hello :smile:"))
     }
+
+    @Test
+    fun messageHtmlUtils_convertsMarkdownToHtmlSafely() {
+        assertEquals(
+            "<strong>bold</strong> and <em>italic</em> and <s>strike</s> and <code>code</code>",
+            MessageHtmlUtils.markdownToHtml("**bold** and *italic* and ~~strike~~ and `code`")
+        )
+        assertEquals(
+            "keep foo_bar_baz and https://example.com/a_b_c untouched",
+            MessageHtmlUtils.markdownToHtml("keep foo_bar_baz and https://example.com/a_b_c untouched")
+        )
+        assertEquals(
+            "<code>**not bold**</code>",
+            MessageHtmlUtils.markdownToHtml("`**not bold**`")
+        )
+        assertEquals(
+            "<pre><code>val x = 1</code></pre>",
+            MessageHtmlUtils.markdownToHtml("```kotlin\nval x = 1\n```")
+        )
+    }
 }

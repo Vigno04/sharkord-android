@@ -34,4 +34,58 @@ object ColorUtils {
             null
         }
     }
+
+    /**
+     * Extracts a dominant vibrant color from a [android.graphics.Bitmap] for subtle
+     * ambient UI accents (e.g. server logo glow). Returns null if the image is
+     * mostly monochrome/achromatic.
+     */
+    fun extractDominantColor(bitmap: android.graphics.Bitmap): Color? {
+        return try {
+            val scaled = android.graphics.Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+            val hsv = FloatArray(3)
+            val bucketWeight = FloatArray(18)
+            val bucketR = FloatArray(18)
+            val bucketG = FloatArray(18)
+            val bucketB = FloatArray(18)
+
+            for (y in 0 until scaled.height) {
+                for (x in 0 until scaled.width) {
+                    val pixel = scaled.getPixel(x, y)
+                    val alpha = android.graphics.Color.alpha(pixel)
+                    if (alpha < 128) continue
+                    android.graphics.Color.colorToHSV(pixel, hsv)
+                    val sat = hsv[1]
+                    val value = hsv[2]
+                    if (sat < 0.22f || value < 0.18f || value > 0.96f) continue
+
+                    val bucket = ((hsv[0] / 20f).toInt()).coerceIn(0, 17)
+                    val weight = sat * (1f - kotlin.math.abs(value - 0.6f))
+                    bucketWeight[bucket] += weight
+                    bucketR[bucket] += android.graphics.Color.red(pixel) * weight
+                    bucketG[bucket] += android.graphics.Color.green(pixel) * weight
+                    bucketB[bucket] += android.graphics.Color.blue(pixel) * weight
+                }
+            }
+
+            if (scaled !== bitmap) scaled.recycle()
+
+            var bestBucket = -1
+            var maxWeight = 0f
+            for (i in bucketWeight.indices) {
+                if (bucketWeight[i] > maxWeight) {
+                    maxWeight = bucketWeight[i]
+                    bestBucket = i
+                }
+            }
+            if (bestBucket == -1 || maxWeight < 0.5f) return null
+
+            val r = (bucketR[bestBucket] / maxWeight).toInt().coerceIn(0, 255)
+            val g = (bucketG[bestBucket] / maxWeight).toInt().coerceIn(0, 255)
+            val b = (bucketB[bestBucket] / maxWeight).toInt().coerceIn(0, 255)
+            Color(r, g, b)
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

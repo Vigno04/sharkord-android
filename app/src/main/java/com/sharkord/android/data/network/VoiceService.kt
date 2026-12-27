@@ -196,16 +196,24 @@ class VoiceService : Service() {
         val isMicMuted = if (SharkordClient.isVoiceEngineInitialized) SharkordClient.voiceEngine.isMicMuted else true
         val isSoundMuted = if (SharkordClient.isVoiceEngineInitialized) SharkordClient.voiceEngine.isSoundMuted else true
 
-        val micActionText = if (isMicMuted) "Riattiva microfono" else "Silenzia"
-        val deafenActionText = if (isSoundMuted) "Riattiva audio" else "Silenzia audio"
+        val micActionText = if (isMicMuted) {
+            getString(R.string.voice_notificationUnmuteMic)
+        } else {
+            getString(R.string.voice_notificationMuteMic)
+        }
+        val deafenActionText = if (isSoundMuted) {
+            getString(R.string.voice_notificationUndeafen)
+        } else {
+            getString(R.string.voice_notificationDeafen)
+        }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Connesso alla chat vocale")
+            .setContentTitle(getString(R.string.voice_notificationConnectedTitle))
             .setContentText(getString(com.sharkord.android.R.string.voice_tapToReturn, currentChannelName))
             .setStyle(NotificationCompat.BigTextStyle().bigText(getString(com.sharkord.android.R.string.voice_tapToReturn, currentChannelName)))
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_custom)
             .setContentIntent(pendingIntent)
-            .addAction(0, "Disconnetti", stopPendingIntent)
+            .addAction(0, getString(R.string.voice_notificationDisconnect), stopPendingIntent)
             .addAction(0, micActionText, toggleMicPendingIntent)
             .addAction(0, deafenActionText, toggleDeafenPendingIntent)
             .setOngoing(true)

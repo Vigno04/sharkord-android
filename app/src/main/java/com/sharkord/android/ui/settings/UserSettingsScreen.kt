@@ -69,7 +69,14 @@ fun UserSettingsScreen(
     val foregroundText = SharkordTheme.colors.foregroundText
     val accentColor = SharkordTheme.colors.accentColor
     
-    val tabs = listOf("Profile", "Call Settings", "Password", "Notifications", "App Settings", "Info")
+    val tabs = listOf(
+        R.string.settings_profileTab,
+        R.string.settings_devicesTab,
+        R.string.settings_passwordTab,
+        R.string.settings_notificationsTab,
+        R.string.settings_appSettingsTab,
+        R.string.settings_infoTab
+    )
     val pagerState = rememberPagerState(pageCount = { tabs.size })
     val coroutineScope = rememberCoroutineScope()
 
@@ -112,54 +119,83 @@ fun UserSettingsScreen(
                 }
             }.collectAsState()
 
-            if (isInVoiceChannel && pagerState.currentPage == 1) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isInVoiceChannel && pagerState.currentPage == 1,
+                enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFE53935))
-                        .padding(12.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFE53935).copy(alpha = 0.16f))
+                        .border(1.dp, Color(0xFFE53935).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     Text(
-                        text = "Changing settings will take effect when re entering a new chanel",
-                        color = SharkordTheme.colors.foregroundText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.settings_voiceSettingsReenterNotice),
+                        color = foregroundText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
             }
-            SecondaryScrollableTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = bgColor,
-                contentColor = primaryText,
-                edgePadding = 16.dp,
-                indicator = {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
-                        color = accentColor
-                    )
-                },
-                divider = { HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f)) }
+
+            val tabListState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(pagerState.currentPage) {
+                tabListState.animateScrollToItem(pagerState.currentPage.coerceAtLeast(0))
+            }
+
+            LazyRow(
+                state = tabListState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(index)
-                            }
-                        },
-                        text = {
-                            Text(
-                                text = title,
-                                color = if (pagerState.currentPage == index) foregroundText else primaryText.copy(alpha = 0.7f),
-                                fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
+                items(tabs.size) { index ->
+                    val titleRes = tabs[index]
+                    val isSelected = pagerState.currentPage == index
+                    val pillBg by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) accentColor else cardColor,
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        label = "userTabBg"
                     )
+                    val pillText by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) Color.White else primaryText.copy(alpha = 0.78f),
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        label = "userTabText"
+                    )
+                    val pillBorder by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) accentColor else foregroundText.copy(alpha = 0.08f),
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        label = "userTabBorder"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(pillBg)
+                            .border(1.dp, pillBorder, RoundedCornerShape(20.dp))
+                            .clickable {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(titleRes),
+                            color = pillText,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.07f))
 
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -520,8 +556,12 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
 
     val screenShareResolution by viewModel.screenShareResolution.collectAsState()
     val screenShareFps by viewModel.screenShareFps.collectAsState()
+    val screenDegradationPreference by viewModel.screenDegradationPreference.collectAsState()
+    val stereoInput by viewModel.stereoInput.collectAsState()
+    val microphoneBitrate by viewModel.microphoneBitrate.collectAsState()
 
     var expandedAudioRoute by remember { mutableStateOf(false) }
+    var expandedMicBitrate by remember { mutableStateOf(false) }
     var expandedCamera by remember { mutableStateOf(false) }
     var expandedFrontVideoResolution by remember { mutableStateOf(false) }
     var expandedBackVideoResolution by remember { mutableStateOf(false) }
@@ -529,6 +569,7 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
     var expandedScreenShareFps by remember { mutableStateOf(false) }
     var expandedVideoCodec by remember { mutableStateOf(false) }
     var expandedScreenShareCodec by remember { mutableStateOf(false) }
+    var expandedScreenDegradation by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     
@@ -657,6 +698,35 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_autoGainControlLabel), color = foregroundText, modifier = Modifier.weight(1f))
             Switch(checked = autoGainControl, onCheckedChange = { viewModel.saveAutoGainControl(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.settings_stereoInputLabel), color = foregroundText, modifier = Modifier.weight(1f))
+            Switch(checked = stereoInput, onCheckedChange = { viewModel.saveStereoInput(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        ExposedDropdownMenuBox(
+            expanded = expandedMicBitrate,
+            onExpandedChange = { expandedMicBitrate = !expandedMicBitrate },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = "$microphoneBitrate kbps",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.settings_microphoneBitrateLabel)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedMicBitrate) },
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                )
+            )
+            ExposedDropdownMenu(expanded = expandedMicBitrate, onDismissRequest = { expandedMicBitrate = false }) {
+                listOf(32, 64, 96, 128, 192, 256, 320).forEach { bitrate ->
+                    DropdownMenuItem(text = { Text("$bitrate kbps") }, onClick = { viewModel.saveMicrophoneBitrate(bitrate); expandedMicBitrate = false })
+                }
+            }
         }
     }
 
@@ -866,6 +936,39 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val degradationOptions = listOf(
+            "auto" to stringResource(R.string.settings_screenDegradationAuto),
+            "balanced" to stringResource(R.string.settings_screenDegradationBalanced),
+            "maintain-framerate" to stringResource(R.string.settings_screenDegradationFramerate),
+            "maintain-resolution" to stringResource(R.string.settings_screenDegradationResolution)
+        )
+        val currentDegradationLabel = degradationOptions.firstOrNull { it.first == screenDegradationPreference }?.second ?: degradationOptions.first().second
+        ExposedDropdownMenuBox(
+            expanded = expandedScreenDegradation,
+            onExpandedChange = { expandedScreenDegradation = !expandedScreenDegradation },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = currentDegradationLabel,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.settings_screenDegradationPreferenceLabel)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedScreenDegradation) },
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                )
+            )
+            ExposedDropdownMenu(expanded = expandedScreenDegradation, onDismissRequest = { expandedScreenDegradation = false }) {
+                degradationOptions.forEach { (value, label) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = { viewModel.saveScreenDegradationPreference(value); expandedScreenDegradation = false })
+                }
+            }
+        }
     }
 }
 
@@ -874,7 +977,12 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
     val current by viewModel.currentPassword.collectAsState()
     val new by viewModel.newPassword.collectAsState()
     val confirm by viewModel.confirmNewPassword.collectAsState()
+    val recoveryPassword by viewModel.recoveryCodePassword.collectAsState()
+    val generatedRecoveryCode by viewModel.generatedRecoveryCode.collectAsState()
+    val isGeneratingRecoveryCode by viewModel.isGeneratingRecoveryCode.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = LocalContext.current
     
     SettingsSection(title = stringResource(com.sharkord.android.R.string.settings_passwordTitle), cardColor = cardColor, foregroundText = foregroundText) {
         OutlinedTextField(
@@ -924,6 +1032,72 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(stringResource(R.string.settings_updatePasswordBtn))
+        }
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    SettingsSection(title = stringResource(R.string.settings_recoveryCodeTitle), cardColor = cardColor, foregroundText = foregroundText) {
+        Text(
+            text = stringResource(R.string.settings_recoveryCodeDesc),
+            color = primaryText,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (!generatedRecoveryCode.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(SharkordTheme.colors.bgColor)
+                    .padding(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = generatedRecoveryCode!!,
+                        color = foregroundText,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(generatedRecoveryCode!!))
+                            android.widget.Toast.makeText(context, context.getString(R.string.common_copied), android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.common_copy), color = accentColor)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        OutlinedTextField(
+            value = recoveryPassword,
+            onValueChange = { viewModel.recoveryCodePassword.value = it },
+            label = { Text(stringResource(R.string.settings_currentPasswordLabel), color = primaryText) },
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                focusedTextColor = foregroundText, unfocusedTextColor = primaryText, focusedIndicatorColor = accentColor
+            )
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = { viewModel.generateRecoveryCode() },
+            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+            modifier = Modifier.align(Alignment.End),
+            enabled = !isGeneratingRecoveryCode && recoveryPassword.isNotEmpty()
+        ) {
+            if (isGeneratingRecoveryCode) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SharkordTheme.colors.foregroundText)
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(stringResource(R.string.settings_generateRecoveryCodeBtn))
         }
     }
 }
@@ -1188,6 +1362,10 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
     Spacer(modifier = Modifier.height(16.dp))
 
     val context = LocalContext.current
+    val updatePrefs = remember { context.getSharedPreferences("SharkordSettings", android.content.Context.MODE_PRIVATE) }
+    var checkUpdatesOnStartup by remember { mutableStateOf(!updatePrefs.getBoolean("never_remind_updates", false)) }
+    val alwaysShowAllEmbeds by viewModel.alwaysShowAllEmbeds.collectAsState()
+    val disableEmbeds by viewModel.disableEmbeds.collectAsState()
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -1195,7 +1373,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
         viewModel.saveEnableFloatingPip(granted)
     }
 
-    SettingsSection(title = "App Features", cardColor = cardColor, foregroundText = foregroundText) {
+    SettingsSection(title = stringResource(R.string.settings_appFeaturesGroup), cardColor = cardColor, foregroundText = foregroundText) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(androidx.compose.ui.res.stringResource(com.sharkord.android.R.string.settings_pipWindow), color = foregroundText)
@@ -1218,6 +1396,59 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
                         viewModel.saveEnableFloatingPip(false)
                     }
                 },
+                colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_checkUpdatesOnStartupLabel), color = foregroundText)
+                Text(stringResource(R.string.settings_checkUpdatesOnStartupDesc), color = primaryText, fontSize = 12.sp)
+            }
+            Switch(
+                checked = checkUpdatesOnStartup,
+                onCheckedChange = { enabled ->
+                    checkUpdatesOnStartup = enabled
+                    updatePrefs.edit().putBoolean("never_remind_updates", !enabled).apply()
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.settings_alwaysShowAllEmbedsLabel),
+                    color = if (disableEmbeds) foregroundText.copy(alpha = 0.4f) else foregroundText
+                )
+                Text(
+                    stringResource(R.string.settings_alwaysShowAllEmbedsDesc),
+                    color = if (disableEmbeds) primaryText.copy(alpha = 0.4f) else primaryText,
+                    fontSize = 12.sp
+                )
+            }
+            Switch(
+                checked = alwaysShowAllEmbeds && !disableEmbeds,
+                enabled = !disableEmbeds,
+                onCheckedChange = { viewModel.saveAlwaysShowAllEmbeds(it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_disableEmbedsLabel), color = foregroundText)
+                Text(stringResource(R.string.settings_disableEmbedsDesc), color = primaryText, fontSize = 12.sp)
+            }
+            Switch(
+                checked = disableEmbeds,
+                onCheckedChange = { viewModel.saveDisableEmbeds(it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
             )
         }
@@ -1264,7 +1495,12 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
             Switch(checked = compressMedia, onCheckedChange = { viewModel.saveCompressMedia(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
         }
 
-        if (compressMedia) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = compressMedia,
+            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+        ) {
+            Column {
             Spacer(modifier = Modifier.height(16.dp))
             
             // codec dropdown
@@ -1316,6 +1552,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
                         DropdownMenuItem(text = { Text(quality) }, onClick = { viewModel.saveMediaQuality(quality); expandedMediaQuality = false })
                     }
                 }
+            }
             }
         }
     }
@@ -1483,17 +1720,19 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
 fun SettingsSection(title: String, cardColor: Color, foregroundText: Color, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = title,
+            text = title.uppercase(),
             color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(bottom = 8.dp, start = 6.dp)
         )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(cardColor)
+                .border(1.dp, foregroundText.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
                 .padding(16.dp)
         ) {
             content()

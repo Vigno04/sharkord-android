@@ -1,0 +1,5 @@
+- Mesaj gönderirken Markdown biçimlendirmesi ve gelen mesajlar için zengin metin (kalın, italik, üstü çizili, satır içi kod ve kod blokları) desteği eklendi.
+- Sharkord v0.0.34 ve v0.0.35 özellikleri eklendi: hesap kurtarma kodları ve şifre sıfırlama, MANAGE_RATE_LIMITS / RESET_USER_PASSWORDS izinleri, bağlantı önizleme kontrolleri, stereo mikrofon, ses bit hızı, ekran paylaşımı kalite tercihi ve canlı sunucu simgesi yenileme.
+- Ters proxy SSO veya tarayıcı doğrulaması bulunan sunucular için otomatik tamamlama algılamalı uygulama içi WebView doğrulaması eklendi.
+- F-Droid inceleme düzeltmeleri: yerelleştirilmiş arama bildirimi ve simgesi, çevrimdışı taslak koruma, başlangıç güncelleme kontrolü anahtarı, kendi akışını geri tüketme düzeltmesi, mikrofon izni uyarısı ve konum düğmesinin kaldırılması.
+- Dinamik sunucu logosu parıltısı, akıcı geçişler ve güncellenmiş ayarlar arayüzü eklendi.

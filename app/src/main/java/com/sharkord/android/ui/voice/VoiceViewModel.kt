@@ -224,7 +224,7 @@ class VoiceViewModel : ViewModel() {
                         }
                     }
                     is ServerEvent.VoiceNewProducer -> {
-                        if (parsed.channelId == activeChannelId) {
+                        if (parsed.channelId == activeChannelId && parsed.remoteId != SharkordClient.currentUserId) {
                             SharkordClient.voiceEngine.consumeRemoteProducer(parsed.remoteId, parsed.kind)
                         }
                     }

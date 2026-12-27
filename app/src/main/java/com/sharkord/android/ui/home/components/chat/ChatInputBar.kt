@@ -368,7 +368,7 @@ fun ChatInputBar(
     val processMentionsAndSend: (String) -> Unit = { rawText ->
         // Escape plain text before adding our own HTML markup. Otherwise the server
         // treats typed '<...>' sequences as tags and drops them.
-        var processedText = MessageHtmlUtils.escapeHtml(rawText)
+        var processedText = MessageHtmlUtils.markdownToHtml(MessageHtmlUtils.escapeHtml(rawText))
         // Replace role mentions first
         val sortedRoles = roles.sortedByDescending { it.name.length }
         sortedRoles.forEach { role ->
@@ -724,10 +724,6 @@ fun ChatInputBar(
                 onFilesClick = {
                     isAttachmentMenuOpen = false
                     filePickerLauncher.launch("*/*")
-                },
-                onLocationClick = {
-                    isAttachmentMenuOpen = false
-                    android.widget.Toast.makeText(context, "Work in progress", android.widget.Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.padding(bottom = 8.dp)
             )

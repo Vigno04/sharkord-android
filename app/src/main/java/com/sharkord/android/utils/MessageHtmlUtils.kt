@@ -25,6 +25,51 @@ object MessageHtmlUtils {
         }
     }
 
+    private val fencedCodeRegex = Regex("""```(?:[a-zA-Z0-9_+-]+)?\r?\n?([\s\S]*?)```""")
+    private val inlineCodeRegex = Regex("""`([^`\n]+)`""")
+    private val urlProtectRegex = Regex("""https?://\S+""")
+    private val boldRegex = Regex("""\*\*([^\s*](?:.*?[^\s*])?)\*\*""")
+    private val strikeRegex = Regex("""~~([^\s~](?:.*?[^\s~])?)~~""")
+    private val italicAsteriskRegex = Regex("""(?<!\*)\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)""")
+    private val italicUnderscoreRegex = Regex("""(?<![\w])_([^\s_](?:[^_\n]*?[^\s_])?)_(?![\w])""")
+
+    /**
+     * Converts basic Markdown formatting (`**bold**`, `*italic*`, `_italic_`,
+     * `~~strike~~`, `` `code` ``, and fenced code blocks) in already-HTML-escaped
+     * plain text into Sharkord-compatible HTML tags while leaving URLs and code
+     * contents untouched.
+     */
+    fun markdownToHtml(escapedText: String): String {
+        if (escapedText.isEmpty()) return escapedText
+
+        val placeholders = mutableListOf<String>()
+        fun stash(html: String): String {
+            val token = "\uE000MD${placeholders.size}\uE001"
+            placeholders.add(html)
+            return token
+        }
+
+        var text = fencedCodeRegex.replace(escapedText) { m ->
+            stash("<pre><code>${m.groupValues[1].trim('\r', '\n')}</code></pre>")
+        }
+        text = inlineCodeRegex.replace(text) { m ->
+            stash("<code>${m.groupValues[1]}</code>")
+        }
+        text = urlProtectRegex.replace(text) { m ->
+            stash(m.value)
+        }
+
+        text = boldRegex.replace(text) { m -> "<strong>${m.groupValues[1]}</strong>" }
+        text = strikeRegex.replace(text) { m -> "<s>${m.groupValues[1]}</s>" }
+        text = italicAsteriskRegex.replace(text) { m -> "<em>${m.groupValues[1]}</em>" }
+        text = italicUnderscoreRegex.replace(text) { m -> "<em>${m.groupValues[1]}</em>" }
+
+        for (i in placeholders.indices) {
+            text = text.replace("\uE000MD$i\uE001", placeholders[i])
+        }
+        return text
+    }
+
     private val emojiSpanWithImgRegex = Regex(
         """<span\b[^>]*data-type=["']emoji["'][^>]*>\s*<img\b[^>]*>\s*</span>""",
         RegexOption.IGNORE_CASE

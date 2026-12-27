@@ -357,13 +357,44 @@ fun HomeScreen(
                             val currentState = channelUsers[data.ownUserId.toString()]
                             val isMuted = currentState?.micMuted ?: true
                             val isDeafened = currentState?.soundMuted ?: true
+                            var showMicPermissionDeniedDialog by remember { mutableStateOf(false) }
 
                             val permissionLauncher = rememberLauncherForActivityResult(
                                 ActivityResultContracts.RequestMultiplePermissions()
                             ) { results ->
                                 if (results[Manifest.permission.RECORD_AUDIO] == true) {
                                     voiceViewModel.joinVoiceChannel(activeChannelId, context, displayName)
+                                } else {
+                                    showMicPermissionDeniedDialog = true
                                 }
+                            }
+
+                            if (showMicPermissionDeniedDialog) {
+                                AlertDialog(
+                                    onDismissRequest = { showMicPermissionDeniedDialog = false },
+                                    containerColor = SharkordTheme.colors.cardColor,
+                                    titleContentColor = SharkordTheme.colors.foregroundText,
+                                    textContentColor = SharkordTheme.colors.primaryText,
+                                    title = { Text(stringResource(R.string.voice_micPermissionRequiredTitle)) },
+                                    text = { Text(stringResource(R.string.voice_micPermissionRequiredMessage)) },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showMicPermissionDeniedDialog = false
+                                            val intent = android.content.Intent(
+                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                android.net.Uri.fromParts("package", context.packageName, null)
+                                            )
+                                            context.startActivity(intent)
+                                        }) {
+                                            Text(stringResource(R.string.voice_openSettings), color = SharkordTheme.colors.accentColor)
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showMicPermissionDeniedDialog = false }) {
+                                            Text(stringResource(R.string.common_cancel), color = SharkordTheme.colors.primaryText)
+                                        }
+                                    }
+                                )
                             }
                             
                             val cameraPermissionLauncher = rememberLauncherForActivityResult(

@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
 
 enum class LoginStep {
     URL,
-    CREDENTIALS
+    CREDENTIALS,
+    FORGOT_PASSWORD,
+    SAVE_RECOVERY_CODE
 }
 
 // viewModel for the login flow (server URL entry + credentials)
@@ -28,6 +30,12 @@ class LoginViewModel : ViewModel() {
     var identity by mutableStateOf("")
     var password by mutableStateOf("")
     var autoLogin by mutableStateOf(false)
+
+    // account recovery fields
+    var recoveryCodeInput by mutableStateOf("")
+    var newPasswordInput by mutableStateOf("")
+    var confirmNewPasswordInput by mutableStateOf("")
+    var issuedRecoveryCode by mutableStateOf<String?>(null)
     
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
@@ -39,6 +47,10 @@ class LoginViewModel : ViewModel() {
 
     var showInsecureConnectionPrompt by mutableStateOf(false)
     var pendingInsecureUrl by mutableStateOf<String?>(null)
+
+    // in-app WebView for user-completed reverse-proxy auth / verification challenges
+    var proxyAuthUrl by mutableStateOf<String?>(null)
+    private var pendingAfterProxyAuth: (() -> Unit)? = null
 
     var currentStep by mutableStateOf(LoginStep.URL)
     var serverLogoUrl by mutableStateOf<String?>(null)
@@ -140,7 +152,11 @@ class LoginViewModel : ViewModel() {
                 },
                 onFailure = { error ->
                     isLoading = false
-                    if (!hasScheme && !isRetry) {
+                    if (error is com.sharkord.android.data.network.ProxyAuthChallengeException) {
+                        openProxyAuth(error.challengeUrl) {
+                            onNextClick(context, isRetry = true)
+                        }
+                    } else if (!hasScheme && !isRetry) {
                         pendingInsecureUrl = "http://$originalUrl"
                         showInsecureConnectionPrompt = true
                     } else {
@@ -194,11 +210,15 @@ class LoginViewModel : ViewModel() {
                 password = password,
                 autoLogin = autoLogin
             ).fold(
-                onSuccess = {
+                onSuccess = { response ->
                     isLoading = false
                     loginSuccess = true
-                    
-                    if (!isBiometric && !SharkordClient.session.hasBiometricCredentials() && isBiometricSupported(context)) {
+                    val code = response.recoveryCode
+                    if (!code.isNullOrBlank()) {
+                        issuedRecoveryCode = code
+                        pendingSuccessAction = onSuccess
+                        currentStep = LoginStep.SAVE_RECOVERY_CODE
+                    } else if (!isBiometric && !SharkordClient.session.hasBiometricCredentials() && isBiometricSupported(context)) {
                         pendingSuccessAction = onSuccess
                         showBiometricSavePrompt = true
                     } else {
@@ -207,7 +227,11 @@ class LoginViewModel : ViewModel() {
                 },
                 onFailure = { error ->
                     isLoading = false
-                    if (isBiometric) {
+                    if (error is com.sharkord.android.data.network.ProxyAuthChallengeException) {
+                        openProxyAuth(error.challengeUrl) {
+                            onLoginClick(context, onSuccess, isBiometric)
+                        }
+                    } else if (isBiometric) {
                         errorMessage = "Credenziali scadute o errate. Effettua il login manualmente."
                         SharkordClient.session.clearBiometricCredentials()
                         password = ""
@@ -228,6 +252,78 @@ class LoginViewModel : ViewModel() {
         pendingSuccessAction = null
     }
 
+    fun openForgotPassword() {
+        errorMessage = null
+        recoveryCodeInput = ""
+        newPasswordInput = ""
+        confirmNewPasswordInput = ""
+        currentStep = LoginStep.FORGOT_PASSWORD
+    }
+
+    fun backToCredentials() {
+        errorMessage = null
+        currentStep = LoginStep.CREDENTIALS
+    }
+
+    fun onResetPasswordClick(context: Context, onSuccess: () -> Unit) {
+        if (identity.isBlank() || recoveryCodeInput.isBlank() || newPasswordInput.isBlank()) {
+            errorMessage = context.getString(R.string.settings_errorBadge)
+            return
+        }
+        if (newPasswordInput != confirmNewPasswordInput) {
+            errorMessage = context.getString(R.string.connect_passwordsDoNotMatch)
+            return
+        }
+
+        isLoading = true
+        errorMessage = null
+
+        viewModelScope.launch {
+            repository.resetPassword(
+                serverUrl = serverUrl,
+                identity = identity.trim(),
+                code = recoveryCodeInput.trim(),
+                password = newPasswordInput,
+                autoLogin = autoLogin
+            ).fold(
+                onSuccess = { response ->
+                    isLoading = false
+                    password = newPasswordInput
+                    loginSuccess = true
+                    val newCode = response.recoveryCode
+                    if (!newCode.isNullOrBlank()) {
+                        issuedRecoveryCode = newCode
+                        pendingSuccessAction = onSuccess
+                        currentStep = LoginStep.SAVE_RECOVERY_CODE
+                    } else {
+                        onSuccess()
+                    }
+                },
+                onFailure = { error ->
+                    isLoading = false
+                    if (error is com.sharkord.android.data.network.ProxyAuthChallengeException) {
+                        openProxyAuth(error.challengeUrl) {
+                            onResetPasswordClick(context, onSuccess)
+                        }
+                    } else {
+                        errorMessage = error.message ?: context.getString(R.string.settings_errorBadge)
+                    }
+                }
+            )
+        }
+    }
+
+    fun onRecoveryCodeSaved(context: Context) {
+        issuedRecoveryCode = null
+        val action = pendingSuccessAction
+        if (action != null && !SharkordClient.session.hasBiometricCredentials() && isBiometricSupported(context)) {
+            showBiometricSavePrompt = true
+        } else {
+            pendingSuccessAction = null
+            action?.invoke()
+        }
+    }
+
     fun onBiometricLaunchSuccess() {
         showBiometricLaunchPrompt = false
         pendingSuccessAction?.invoke()
@@ -241,6 +337,11 @@ class LoginViewModel : ViewModel() {
         isAutoLoggingIn = false
         hideSplashScreen = true
         currentStep = LoginStep.CREDENTIALS
+    }
+
+    fun openProxyAuth(url: String, onCompleted: () -> Unit) {
+        errorMessage = null
+        SharkordClient.requestProxyAuth(url, onCompleted)
     }
 
     fun isBiometricSupported(context: Context): Boolean {

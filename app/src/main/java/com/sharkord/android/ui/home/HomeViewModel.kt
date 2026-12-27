@@ -631,6 +631,12 @@ class HomeViewModel : ViewModel() {
 
                 is ServerEvent.ServerSettingsUpdated -> {
                     Log.d(TAG, "[EVENT] others.onServerSettingsUpdate: name=${event.settings.name}")
+                    // Refresh server info so updated server icon/logo is reflected immediately
+                    viewModelScope.launch {
+                        SharkordClient.currentServerUrl?.let { url ->
+                            repository.fetchServerInfo(url)
+                        }
+                    }
                     state.copy(
                         serverData = data.copy(
                             // update the display name shown in the server header

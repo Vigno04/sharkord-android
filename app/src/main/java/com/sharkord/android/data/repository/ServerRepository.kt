@@ -64,17 +64,18 @@ class ServerRepository {
 
     // authenticates with the server via POST /login
     // on success, stores the token and server URL in session (if auto-login is enabled)
-    // @return The JWT token on success
+    // @return The LoginResponse (token + optional recoveryCode) on success
     suspend fun login(
         serverUrl: String,
         identity: String,
         password: String,
         autoLogin: Boolean
-    ): Result<String> {
+    ): Result<com.sharkord.android.data.model.LoginResponse> {
         val cleanUrl = serverUrl.trimEnd('/')
         val result = http.login(cleanUrl, identity, password)
 
-        result.onSuccess { token ->
+        result.onSuccess { response ->
+            val token = response.token ?: return@onSuccess
             SharkordClient.currentToken = token
             SharkordClient.currentServerUrl = cleanUrl
             session.saveSession(cleanUrl, token, SharkordClient.currentServerLogoUrl, autoLogin)
@@ -82,6 +83,45 @@ class ServerRepository {
         }
 
         return result
+    }
+
+    // resets password using a recovery or admin reset code via POST /reset-password
+    suspend fun resetPassword(
+        serverUrl: String,
+        identity: String,
+        code: String,
+        password: String,
+        autoLogin: Boolean
+    ): Result<com.sharkord.android.data.model.LoginResponse> {
+        val cleanUrl = serverUrl.trimEnd('/')
+        val result = http.resetPassword(cleanUrl, identity, code, password)
+
+        result.onSuccess { response ->
+            val token = response.token ?: return@onSuccess
+            SharkordClient.currentToken = token
+            SharkordClient.currentServerUrl = cleanUrl
+            session.saveSession(cleanUrl, token, SharkordClient.currentServerLogoUrl, autoLogin)
+            Log.d(TAG, "Password reset successful, session saved (autoLogin=$autoLogin)")
+        }
+
+        return result
+    }
+
+    // generates a temporary 15-minute password reset code for a target user (requires RESET_USER_PASSWORDS)
+    suspend fun generateResetCode(userId: Int): Result<Pair<String, Long?>> {
+        return try {
+            val input = com.google.gson.JsonObject().apply {
+                addProperty("userId", userId)
+            }
+            val result = webSocket.sendMutationAwait("users.generateResetCode", input)
+            val code = result.get("code")?.asString
+                ?: return Result.failure(Exception("Missing reset code in server response"))
+            val expiresAt = result.get("expiresAt")?.takeIf { !it.isJsonNull }?.asLong
+            Result.success(code to expiresAt)
+        } catch (e: Exception) {
+            Log.e(TAG, "generateResetCode error: ${e.message}")
+            Result.failure(e)
+        }
     }
 
     // webSocket Operations
@@ -358,6 +398,7 @@ class ServerRepository {
                 }
                 addProperty("onlyAskForPasswordOnFirstJoin", settings.onlyAskForPasswordOnFirstJoin)
                 addProperty("allowNewUsers", settings.allowNewUsers)
+                addProperty("allowRecoveryCodes", settings.allowRecoveryCodes)
                 addProperty("directMessagesEnabled", settings.directMessagesEnabled)
                 addProperty("enablePlugins", settings.enablePlugins)
                 addProperty("webRtcSimulcastEnabled", settings.webRtcSimulcastEnabled)

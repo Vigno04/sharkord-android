@@ -247,10 +247,17 @@ class ChatViewModel : ViewModel() {
     // send, Edit, Delete, Reactions
 
     // sends a new message, optionally with attached files
-    fun sendMessage(content: String) {
+    fun sendMessage(content: String, onSuccess: () -> Unit = {}) {
         val trimmed = content.trim()
         val attached = _uiState.value.attachedFiles
         if (trimmed.isEmpty() && attached.isEmpty()) return
+
+        if (!SharkordClient.webSocket.connectionState.value.isConnected) {
+            _uiState.update {
+                it.copy(errorMessage = "You are offline. Message not sent.")
+            }
+            return
+        }
         
         val htmlContent = if (trimmed.isNotEmpty()) {
             "<p>${trimmed.replace("\n", "<br>")}</p>"
@@ -269,6 +276,7 @@ class ChatViewModel : ViewModel() {
                         replyTarget = null,
                         attachedFiles = emptyList()
                     ) }
+                    onSuccess()
                 },
                 onFailure = { error ->
                     Log.e(TAG, "Failed to send message: ${error.message}")
@@ -294,9 +302,16 @@ class ChatViewModel : ViewModel() {
     }
 
     // submits message edit to server
-    fun submitEdit(messageId: Int, newContent: String) {
+    fun submitEdit(messageId: Int, newContent: String, onSuccess: () -> Unit = {}) {
         val trimmed = newContent.trim()
         if (trimmed.isEmpty()) return
+
+        if (!SharkordClient.webSocket.connectionState.value.isConnected) {
+            _uiState.update {
+                it.copy(errorMessage = "You are offline. Edit not saved.")
+            }
+            return
+        }
 
         val htmlContent = "<p>${trimmed.replace("\n", "<br>")}</p>"
 
@@ -305,6 +320,7 @@ class ChatViewModel : ViewModel() {
             repository.editMessage(messageId, htmlContent).fold(
                 onSuccess = {
                     _uiState.update { it.copy(isSending = false, editingMessage = null) }
+                    onSuccess()
                 },
                 onFailure = { error ->
                     Log.e(TAG, "Failed to edit message: ${error.message}")

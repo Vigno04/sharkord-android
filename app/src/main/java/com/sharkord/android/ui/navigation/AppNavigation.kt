@@ -1,5 +1,11 @@
 package com.sharkord.android.ui.navigation
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
@@ -15,11 +21,25 @@ fun AppNavigation(
     voiceViewModel: com.sharkord.android.ui.voice.VoiceViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     val navController = rememberNavController()
+    val transitionSpec = tween<androidx.compose.ui.unit.IntOffset>(260, easing = FastOutSlowInEasing)
+    val fadeSpec = tween<Float>(220, easing = FastOutSlowInEasing)
 
     NavHost(
         navController = navController,
         startDestination = "login",
-        modifier = modifier
+        modifier = modifier,
+        enterTransition = {
+            slideInHorizontally(animationSpec = transitionSpec) { it / 5 } + fadeIn(animationSpec = fadeSpec)
+        },
+        exitTransition = {
+            slideOutHorizontally(animationSpec = transitionSpec) { -it / 10 } + fadeOut(animationSpec = fadeSpec)
+        },
+        popEnterTransition = {
+            slideInHorizontally(animationSpec = transitionSpec) { -it / 10 } + fadeIn(animationSpec = fadeSpec)
+        },
+        popExitTransition = {
+            slideOutHorizontally(animationSpec = transitionSpec) { it / 5 } + fadeOut(animationSpec = fadeSpec)
+        }
     ) {
         composable("login") {
             LoginScreen(

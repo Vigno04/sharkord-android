@@ -284,6 +284,7 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
                             "voice.onNewProducer" -> {
                                 val data = event.data
                                 val remoteId = data.get("remoteId")?.asInt ?: data.get("producerId")?.asInt ?: return@collect
+                                if (remoteId == SharkordClient.currentUserId) return@collect
                                 val kindStr = data.get("kind")?.asString ?: return@collect
                                 if (kindStr == "audio") {
                                     consumeRemoteProducer(remoteId, StreamKind.AUDIO)
@@ -472,7 +473,9 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
             }
         }
 
-        val codecOptions = """{"opusStereo":false,"opusFec":true,"opusDtx":false,"opusMaxPlaybackRate":48000,"opusMaxAverageBitrate":128000}"""
+        val stereoInput = SharkordClient.session.stereoInput
+        val micBitrateBps = SharkordClient.session.microphoneBitrate.coerceIn(16, 510) * 1000
+        val codecOptions = """{"opusStereo":$stereoInput,"opusFec":true,"opusDtx":false,"opusMaxPlaybackRate":48000,"opusMaxAverageBitrate":$micBitrateBps}"""
 
         try {
             micProducer = sendTransport?.produce(
@@ -540,6 +543,10 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
     // strictly sequential. Concurrent consumption causes an SDP m-line ordering
     // conflict in WebRTC: "order of m-lines in answer doesn't match order in offer"
     private suspend fun consumeRemoteProducerSuspend(remoteId: Int, kind: StreamKind) {
+        if (remoteId == SharkordClient.currentUserId) {
+            Log.d(TAG, "Skipping loopback consumption of own producer ($kind)")
+            return
+        }
         consumeMutex.withLock {
             try {
                 if (device == null || recvTransport == null) return

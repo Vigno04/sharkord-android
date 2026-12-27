@@ -16,8 +16,16 @@ data class LoginRequest(
 data class LoginResponse(
     val success: Boolean = false,
     val token: String? = null,
+    val recoveryCode: String? = null,
     val error: String? = null,
     val errors: Map<String, String>? = null
+)
+
+// POST /reset-password request body
+data class ResetPasswordRequest(
+    val identity: String,
+    val code: String,
+    val password: String
 )
 
 // GET /info
@@ -312,6 +320,7 @@ data class AdminSettings(
     val password: String? = null,
     val onlyAskForPasswordOnFirstJoin: Boolean = false,
     val allowNewUsers: Boolean = false,
+    val allowRecoveryCodes: Boolean = true,
     val directMessagesEnabled: Boolean = true,
     val enablePlugins: Boolean = false,
     val webRtcSimulcastEnabled: Boolean = false,

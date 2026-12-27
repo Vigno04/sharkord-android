@@ -57,8 +57,11 @@ fun ModViewSheet(
     val isLoading = uiState.isModViewLoading
     val screen = uiState.modViewScreen
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
         containerColor = SharkordTheme.colors.bgColor,
         dragHandle = null
     ) {
@@ -145,8 +148,73 @@ private fun ModViewHeader(
     var showBanDialog by remember { mutableStateOf(false) }
     var showAssignRoleDialog by remember { mutableStateOf(false) }
     var showDeleteUserDialog by remember { mutableStateOf(false) }
+    var showResetCodeConfirmDialog by remember { mutableStateOf(false) }
     var wipeData by remember { mutableStateOf(false) }
     var reasonInput by remember { mutableStateOf("") }
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    val ownUserId = uiState.serverData?.ownUserId
+    val ownUser = uiState.serverData?.users?.find { it.id == ownUserId }
+    val ownRoleIds = ownUser?.roleIds ?: emptyList()
+    val canResetUserPasswords = uiState.serverData?.roles
+        ?.filter { it.id in ownRoleIds }
+        ?.any { it.id == 1 || it.permissions.contains(com.sharkord.android.data.model.Permission.RESET_USER_PASSWORDS) } == true
+    val isTargetOwner = userRoles.any { it.id == 1 }
+    val isOwnUser = user.id == ownUserId
+
+    if (showResetCodeConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetCodeConfirmDialog = false },
+            title = { Text(stringResource(R.string.settings_generateResetCodeTitle)) },
+            text = { Text(stringResource(R.string.settings_generateResetCodeMsg, user.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetCodeConfirmDialog = false
+                    viewModel.generateResetCode(user.id, user.name)
+                }) { Text(stringResource(R.string.settings_generateResetCodeConfirm), color = Color(0xFFED4245)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetCodeConfirmDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+            }
+        )
+    }
+
+    val resetCode = uiState.generatedResetCode
+    if (!resetCode.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = { viewModel.clearGeneratedResetCode() },
+            title = { Text(stringResource(R.string.settings_resetCodeDialogTitle, uiState.generatedResetCodeUserName ?: user.name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.settings_resetCodeDialogDesc), fontSize = 13.sp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SharkordTheme.colors.bgColor)
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = resetCode,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(resetCode))
+                    android.widget.Toast.makeText(context, context.getString(R.string.common_copied), android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.common_copy)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.clearGeneratedResetCode() }) { Text(stringResource(R.string.common_close)) }
+            }
+        )
+    }
 
     if (showKickDialog) {
         AlertDialog(
@@ -333,6 +401,16 @@ private fun ModViewHeader(
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFED4245))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(stringResource(R.string.common_delete), color = Color(0xFFED4245), fontSize = 12.sp)
+                }
+                if (canResetUserPasswords && !isOwnUser && !isTargetOwner) {
+                    Button(
+                        onClick = { showResetCodeConfirmDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = SharkordTheme.colors.cardColor),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text(stringResource(R.string.settings_resetCodeBtn), color = SharkordTheme.colors.primaryText.copy(alpha = 0.85f), fontSize = 12.sp)
+                    }
                 }
             }
 

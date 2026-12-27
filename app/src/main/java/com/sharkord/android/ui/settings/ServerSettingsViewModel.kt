@@ -40,7 +40,10 @@ data class ServerSettingsUiState(
     val pluginSettings: com.sharkord.android.data.model.PluginSettingsResponse? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val generatedResetCode: String? = null,
+    val generatedResetCodeExpiresAt: Long? = null,
+    val generatedResetCodeUserName: String? = null
 )
 
 class ServerSettingsViewModel(
@@ -202,6 +205,9 @@ class ServerSettingsViewModel(
 
                 val result = repository.uploadServerLogo(bytes, originalName)
                 if (result.isSuccess) {
+                    com.sharkord.android.data.network.SharkordClient.currentServerUrl?.let { url ->
+                        repository.fetchServerInfo(url)
+                    }
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         successMessage = "Logo uploaded successfully!"
@@ -216,6 +222,37 @@ class ServerSettingsViewModel(
                 _uiState.value = _uiState.value.copy(isLoading = false, error = "Error: ${e.message}")
             }
         }
+    }
+
+    fun generateResetCode(userId: Int, userName: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            val result = repository.generateResetCode(userId)
+            result.fold(
+                onSuccess = { (code, expiresAt) ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        generatedResetCode = code,
+                        generatedResetCodeExpiresAt = expiresAt,
+                        generatedResetCodeUserName = userName
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = error.message ?: "Failed to generate reset code"
+                    )
+                }
+            )
+        }
+    }
+
+    fun clearGeneratedResetCode() {
+        _uiState.value = _uiState.value.copy(
+            generatedResetCode = null,
+            generatedResetCodeExpiresAt = null,
+            generatedResetCodeUserName = null
+        )
     }
 
     fun createRole() {

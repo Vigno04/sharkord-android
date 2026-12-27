@@ -416,15 +416,23 @@ class VideoEngine(
                 }
             )
 
+            val degradationPref = SharkordClient.session.screenDegradationPreference
+            val appDataJson = if (degradationPref != "auto") {
+                """{"kind":"screen","degradationPreference":"$degradationPref"}"""
+            } else {
+                """{"kind":"screen"}"""
+            }
+
             screenProducer = sendTransport.produce(
                 producerListener,
                 screenVideoTrack,
                 encodings,
                 null,
                 null,
-                """{"kind":"screen"}"""
+                appDataJson
             )
-            Log.d(TAG, "Screen producer created: ${screenProducer?.id}")
+            applyScreenDegradationPreference(screenProducer, degradationPref)
+            Log.d(TAG, "Screen producer created: ${screenProducer?.id} (degradation=$degradationPref)")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to produce local screen", e)
         }
@@ -465,6 +473,25 @@ class VideoEngine(
 
         oldSource?.dispose()
         oldSurface?.dispose()
+    }
+
+    private fun applyScreenDegradationPreference(producer: Producer?, preference: String) {
+        if (producer == null || preference == "auto") return
+        try {
+            val rtpSenderMethod = producer.javaClass.methods.firstOrNull { it.name == "getRtpSender" && it.parameterCount == 0 }
+                ?: return
+            val sender = rtpSenderMethod.invoke(producer) as? org.webrtc.RtpSender ?: return
+            val params = sender.parameters ?: return
+            params.degradationPreference = when (preference) {
+                "balanced" -> org.webrtc.RtpParameters.DegradationPreference.BALANCED
+                "maintain-framerate" -> org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+                "maintain-resolution" -> org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+                else -> return
+            }
+            sender.parameters = params
+        } catch (e: Exception) {
+            Log.w(TAG, "Screen degradation preference ($preference) not applied: ${e.message}")
+        }
     }
 
 }

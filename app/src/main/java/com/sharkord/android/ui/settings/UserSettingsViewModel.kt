@@ -36,6 +36,11 @@ class UserSettingsViewModel : ViewModel() {
     var newPassword = MutableStateFlow("")
     var confirmNewPassword = MutableStateFlow("")
 
+    // recovery code fields
+    var recoveryCodePassword = MutableStateFlow("")
+    var generatedRecoveryCode = MutableStateFlow<String?>(null)
+    var isGeneratingRecoveryCode = MutableStateFlow(false)
+
     // app Settings
     var maxDiskCacheMb = MutableStateFlow(250)
     var autoLogin = MutableStateFlow(false)
@@ -43,6 +48,8 @@ class UserSettingsViewModel : ViewModel() {
     var hasBiometrics = MutableStateFlow(false)
 
     var enableFloatingPip = MutableStateFlow(false)
+    var alwaysShowAllEmbeds = MutableStateFlow(false)
+    var disableEmbeds = MutableStateFlow(false)
 
     // media compression
     var compressMedia = MutableStateFlow(false)
@@ -54,6 +61,8 @@ class UserSettingsViewModel : ViewModel() {
     var echoCancellation = MutableStateFlow(true)
     var noiseSuppression = MutableStateFlow(true)
     var autoGainControl = MutableStateFlow(true)
+    var stereoInput = MutableStateFlow(false)
+    var microphoneBitrate = MutableStateFlow(128)
     var defaultCamera = MutableStateFlow("Front")
     var frontVideoResolution = MutableStateFlow("1280x720")
     var frontVideoFps = MutableStateFlow(30)
@@ -62,6 +71,7 @@ class UserSettingsViewModel : ViewModel() {
     var mirrorFrontCamera = MutableStateFlow(true)
     var screenShareResolution = MutableStateFlow("1280x720")
     var screenShareFps = MutableStateFlow(30)
+    var screenDegradationPreference = MutableStateFlow("auto")
     
     var videoCodec = MutableStateFlow("VP8")
     var availableVideoCodecs = MutableStateFlow<List<String>>(emptyList())
@@ -72,6 +82,8 @@ class UserSettingsViewModel : ViewModel() {
         alwaysRequireBiometrics.value = SharkordClient.session.alwaysRequireBiometrics
         hasBiometrics.value = SharkordClient.session.hasBiometricCredentials()
         enableFloatingPip.value = SharkordClient.session.enableFloatingPip
+        alwaysShowAllEmbeds.value = SharkordClient.session.alwaysShowAllEmbeds
+        disableEmbeds.value = SharkordClient.session.disableEmbeds
         
         compressMedia.value = SharkordClient.session.compressMedia
         mediaCodec.value = SharkordClient.session.mediaCodec
@@ -81,6 +93,8 @@ class UserSettingsViewModel : ViewModel() {
         echoCancellation.value = SharkordClient.session.echoCancellation
         noiseSuppression.value = SharkordClient.session.noiseSuppression
         autoGainControl.value = SharkordClient.session.autoGainControl
+        stereoInput.value = SharkordClient.session.stereoInput
+        microphoneBitrate.value = SharkordClient.session.microphoneBitrate
         defaultCamera.value = SharkordClient.session.defaultCamera
         frontVideoResolution.value = SharkordClient.session.frontVideoResolution
         frontVideoFps.value = SharkordClient.session.frontVideoFps
@@ -89,6 +103,7 @@ class UserSettingsViewModel : ViewModel() {
         mirrorFrontCamera.value = SharkordClient.session.mirrorFrontCamera
         screenShareResolution.value = SharkordClient.session.screenShareResolution
         screenShareFps.value = SharkordClient.session.screenShareFps
+        screenDegradationPreference.value = SharkordClient.session.screenDegradationPreference
         
         val codecs = if (SharkordClient.isVoiceEngineInitialized) {
             SharkordClient.voiceEngine.supportedVideoCodecs
@@ -166,6 +181,28 @@ class UserSettingsViewModel : ViewModel() {
         }
     }
 
+    fun generateRecoveryCode() {
+        viewModelScope.launch {
+            isGeneratingRecoveryCode.value = true
+            _uiState.value = _uiState.value.copy(error = null, successMessage = null)
+            try {
+                val input = JsonObject().apply {
+                    addProperty("password", recoveryCodePassword.value)
+                }
+                val result = SharkordClient.webSocket.sendMutationAwait("users.generateRecoveryCode", input)
+                val code = result.get("code")?.asString
+                    ?: throw Exception("Missing recovery code in server response")
+                generatedRecoveryCode.value = code
+                recoveryCodePassword.value = ""
+                _uiState.value = _uiState.value.copy(successMessage = "Recovery code generated")
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to generate recovery code")
+            } finally {
+                isGeneratingRecoveryCode.value = false
+            }
+        }
+    }
+
     fun saveMaxDiskCacheMb(value: Int) {
         maxDiskCacheMb.value = value
         SharkordClient.session.maxDiskCacheMb = value
@@ -184,6 +221,24 @@ class UserSettingsViewModel : ViewModel() {
     fun saveEnableFloatingPip(value: Boolean) {
         enableFloatingPip.value = value
         SharkordClient.session.enableFloatingPip = value
+    }
+
+    fun saveAlwaysShowAllEmbeds(value: Boolean) {
+        alwaysShowAllEmbeds.value = value
+        SharkordClient.session.alwaysShowAllEmbeds = value
+        if (value && disableEmbeds.value) {
+            disableEmbeds.value = false
+            SharkordClient.session.disableEmbeds = false
+        }
+    }
+
+    fun saveDisableEmbeds(value: Boolean) {
+        disableEmbeds.value = value
+        SharkordClient.session.disableEmbeds = value
+        if (value && alwaysShowAllEmbeds.value) {
+            alwaysShowAllEmbeds.value = false
+            SharkordClient.session.alwaysShowAllEmbeds = false
+        }
     }
 
     fun saveCompressMedia(value: Boolean) {
@@ -228,6 +283,16 @@ class UserSettingsViewModel : ViewModel() {
         SharkordClient.session.autoGainControl = value
     }
 
+    fun saveStereoInput(value: Boolean) {
+        stereoInput.value = value
+        SharkordClient.session.stereoInput = value
+    }
+
+    fun saveMicrophoneBitrate(value: Int) {
+        microphoneBitrate.value = value
+        SharkordClient.session.microphoneBitrate = value
+    }
+
     fun saveDefaultCamera(value: String) {
         defaultCamera.value = value
         SharkordClient.session.defaultCamera = value
@@ -266,6 +331,11 @@ class UserSettingsViewModel : ViewModel() {
     fun saveScreenShareFps(value: Int) {
         screenShareFps.value = value
         SharkordClient.session.screenShareFps = value
+    }
+
+    fun saveScreenDegradationPreference(value: String) {
+        screenDegradationPreference.value = value
+        SharkordClient.session.screenDegradationPreference = value
     }
 
     fun saveVideoCodec(value: String) {
