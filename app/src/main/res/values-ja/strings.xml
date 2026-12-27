@@ -790,7 +790,8 @@
     <string name="settings_profileTitle">プロフィール</string>
     <string name="settings_profileUpdated">プロフィールを更新しました</string>
     <string name="settings_publicChannelDesc">公開チャンネルには、初期設定で全員がアクセスできます。ここで指定した権限を適用するには、「一般」タブでプライベートチャンネルに変更してください。</string>
-    <string name="settings_publicChannelNotice">このチャンネルは公開されています。\n個別に権限を設定するには、「一般」タブでプライベートチャンネルに変更してください。</string>
+    <string name="settings_publicChannelNotice">このチャンネルは公開されています。
+個別に権限を設定するには、「一般」タブでプライベートチャンネルに変更してください。</string>
     <string name="settings_publicChannelTitle">公開チャンネル</string>
     <string name="settings_pullFrequency">取得間隔</string>
     <string name="settings_quotaDesc">サーバーに割り当てるストレージの総容量です。</string>
@@ -1078,7 +1079,8 @@
     <string name="updates_upToDate">サーバーは最新の状態です。</string>
     <string name="voice_autoBitrate">自動</string>
     <string name="voice_joinVoice">通話に参加</string>
-    <string name="voice_tapToReturn">タップして通話に戻る\n%1$s</string>
+    <string name="voice_tapToReturn">タップして通話に戻る
+%1$s</string>
     <string name="voice_deafen">マイクとスピーカーをミュート</string>
     <string name="voice_undeafen">マイクとスピーカーを元に戻す</string>
     <string name="settings_failedRotateToken">アクセストークンを再発行できませんでした</string>
