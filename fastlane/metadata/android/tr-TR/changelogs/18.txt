@@ -1,0 +1,3 @@
+- Düzenleme veya sabitleme değişikliklerinden sonra uzun basma menüsünün eski mesaj verisini kullanması düzeltildi.
+- tRPC serileştirmesinde null alanlar korunarak sunucu parolası ve kanal konusunun temizlenebilmesi sağlandı.
+- Sabitlemesi kaldırılan mesajlar artık sabitlenen mesajlar listesinden anında kaldırılıyor.

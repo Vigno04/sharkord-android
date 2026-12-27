@@ -152,4 +152,14 @@ class EmojiFeaturesTest {
             MessageHtmlUtils.markdownToHtml("```kotlin\nval x = 1\n```")
         )
     }
+
+    @Test
+    fun trpcProtocol_serializesExplicitJsonNullFields() {
+        val input = com.google.gson.JsonObject().apply {
+            addProperty("name", "My Server")
+            add("password", com.google.gson.JsonNull.INSTANCE)
+        }
+        val json = com.sharkord.android.data.network.TrpcProtocol.buildMutation(1, "others.updateSettings", input)
+        assertTrue(json.contains("\"password\":null"))
+    }
 }

@@ -363,12 +363,23 @@ class ChatViewModel : ViewModel() {
     // toggles pinned status of message
     fun togglePin(messageId: Int, pinned: Boolean) {
         viewModelScope.launch {
-            repository.setPinned(messageId, pinned).onFailure { error ->
-                Log.e(TAG, "Failed to toggle pin: ${error.message}")
-                _uiState.update {
-                    it.copy(errorMessage = error.message ?: "Failed to update pin state")
+            repository.setPinned(messageId, pinned).fold(
+                onSuccess = {
+                    if (!pinned) {
+                        _uiState.update { state ->
+                            state.copy(pinnedMessages = state.pinnedMessages.filterNot { it.id == messageId })
+                        }
+                    } else if (_uiState.value.showPinnedMessages) {
+                        loadPinnedMessages()
+                    }
+                },
+                onFailure = { error ->
+                    Log.e(TAG, "Failed to toggle pin: ${error.message}")
+                    _uiState.update {
+                        it.copy(errorMessage = error.message ?: "Failed to update pin state")
+                    }
                 }
-            }
+            )
         }
     }
 

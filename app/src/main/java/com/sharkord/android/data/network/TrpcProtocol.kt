@@ -2,6 +2,7 @@ package com.sharkord.android.data.network
 
 import android.util.Log
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.util.concurrent.atomic.AtomicInteger
@@ -21,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
 // `{ "id": N, "result": { "type": "stopped" } }` when subscription ends
 object TrpcProtocol {
     private const val TAG = "TrpcProtocol"
-    private val gson = Gson()
+    private val gson: Gson = GsonBuilder().serializeNulls().create()
     private val nextId = AtomicInteger(1)
 
     // resets the ID counter. Call when establishing a new connection

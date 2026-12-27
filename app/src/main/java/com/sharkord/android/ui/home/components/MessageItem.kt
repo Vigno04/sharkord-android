@@ -629,6 +629,12 @@ fun MessageItem(
                     var pressedUrl by remember { mutableStateOf<String?>(null) }
                     val linkHighlightColor = SharkordTheme.colors.accentColor.copy(alpha = 0.3f)
                     val coroutineScope = rememberCoroutineScope()
+                    val currentMessage by rememberUpdatedState(message)
+                    val currentAnnotatedContent by rememberUpdatedState(annotatedContent)
+                    val currentOnLongClick by rememberUpdatedState(onLongClick)
+                    val currentOnLinkLongClick by rememberUpdatedState(onLinkLongClick)
+                    val currentOnUserClick by rememberUpdatedState(onUserClick)
+                    val currentOnChannelClick by rememberUpdatedState(onChannelClick)
                     
                     Text(
                         text = annotatedContent,
@@ -659,7 +665,7 @@ fun MessageItem(
                                         var urlAtPos: String? = null
                                         textLayoutResult?.let { layoutResult ->
                                             val offset = layoutResult.getOffsetForPosition(pos)
-                                            urlAtPos = annotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()?.item
+                                            urlAtPos = currentAnnotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()?.item
                                             if (urlAtPos != null) pressedUrl = urlAtPos
                                         }
 
@@ -686,36 +692,36 @@ fun MessageItem(
                                     onLongPress = { pos ->
                                         textLayoutResult?.let { layoutResult ->
                                             val offset = layoutResult.getOffsetForPosition(pos)
-                                            val urlAnnotation = annotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()
+                                            val urlAnnotation = currentAnnotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()
                                             if (urlAnnotation != null) {
-                                                onLinkLongClick(urlAnnotation.item)
+                                                currentOnLinkLongClick(urlAnnotation.item)
                                             } else {
-                                                onLongClick(message)
+                                                currentOnLongClick(currentMessage)
                                             }
-                                        } ?: onLongClick(message)
+                                        } ?: currentOnLongClick(currentMessage)
                                     },
                                     onTap = { pos ->
                                         textLayoutResult?.let { layoutResult ->
                                             val offset = layoutResult.getOffsetForPosition(pos)
                                             var handled = false
-                                            annotatedContent.getStringAnnotations(tag = "mention", start = offset, end = offset)
+                                            currentAnnotatedContent.getStringAnnotations(tag = "mention", start = offset, end = offset)
                                                 .firstOrNull()?.let { annotation ->
                                                     annotation.item.toIntOrNull()?.let { userId ->
-                                                        onUserClick(userId)
+                                                        currentOnUserClick(userId)
                                                         handled = true
                                                     }
                                                 }
                                             if (!handled) {
-                                                annotatedContent.getStringAnnotations(tag = "channel_ref", start = offset, end = offset)
+                                                currentAnnotatedContent.getStringAnnotations(tag = "channel_ref", start = offset, end = offset)
                                                     .firstOrNull()?.let { annotation ->
                                                         annotation.item.toIntOrNull()?.let { chId ->
-                                                            onChannelClick(chId)
+                                                            currentOnChannelClick(chId)
                                                             handled = true
                                                         }
                                                     }
                                             }
                                             if (!handled) {
-                                                annotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset)
+                                                currentAnnotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset)
                                                     .firstOrNull()?.let { annotation ->
                                                         try {
                                                             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(annotation.item)))

@@ -1,0 +1,3 @@
+- Fixed long-press menu operating on stale message state after edits or pin toggles.
+- Fixed clearing server passwords and channel topics by preserving explicit null fields in tRPC serialization.
+- Immediately remove unpinned messages from the pinned messages list.
