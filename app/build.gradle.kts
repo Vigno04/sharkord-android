@@ -11,8 +11,8 @@ android {
         applicationId = "com.sharkord.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.2.5"
+        versionCode = 15
+        versionName = "0.2.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
