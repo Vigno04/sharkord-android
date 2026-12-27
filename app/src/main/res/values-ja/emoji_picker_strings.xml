@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_emoji_found">絵文字が見つかりません。</string>
+    <string name="search">検索</string>
+
+    <string name="category_recent">最近使った絵文字</string>
+
+    <string name="category_smileys_and_people">顔と人</string>
+    <string name="category_animals_and_nature">動物と自然</string>
+    <string name="category_food_and_drink">食べ物と飲み物</string>
+    <string name="category_travel_and_places">旅行と場所</string>
+    <string name="category_activity">アクティビティ</string>
+    <string name="category_objects">物</string>
+    <string name="category_symbols">記号</string>
+    <string name="category_flags">旗</string>
+</resources>
