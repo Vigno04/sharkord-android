@@ -313,10 +313,10 @@
     <string name="dms_noMessagesYet">ダイレクトメッセージはまだありません。</string>
     <string name="emoji_enterName">新しい絵文字の名前を入力してください（スペース不可）</string>
     <string name="emoji_serverEmojis">サーバーの絵文字</string>
-    <string name="login_biometricLoginSubtitle">指紋認証でSharkordにログインします</string>
-    <string name="login_biometricLoginTitle">指紋認証でログイン</string>
-    <string name="login_biometricSaveSubtitle">指紋認証でのログインを有効にしますか？</string>
-    <string name="login_biometricSaveTitle">指紋認証を有効にする</string>
+    <string name="login_biometricLoginSubtitle">生体認証でSharkordにログインします</string>
+    <string name="login_biometricLoginTitle">生体認証でログイン</string>
+    <string name="login_biometricSaveSubtitle">生体認証でのログインを有効にしますか？</string>
+    <string name="login_biometricSaveTitle">生体認証を有効にする</string>
     <string name="login_biometricUnlockSubtitle">Sharkordを開くには本人確認が必要です</string>
     <string name="login_biometricUnlockTitle">アプリのロックを解除</string>
     <string name="notification_channel_desc">新着メッセージの通知</string>
@@ -1079,8 +1079,8 @@
     <string name="voice_autoBitrate">自動</string>
     <string name="voice_joinVoice">通話に参加</string>
     <string name="voice_tapToReturn">タップして通話に戻る\n%1$s</string>
-    <string name="voice_deafen">スピーカーをミュート</string>
-    <string name="voice_undeafen">スピーカーのミュートを解除</string>
+    <string name="voice_deafen">マイクとスピーカーをミュート</string>
+    <string name="voice_undeafen">マイクとスピーカーを元に戻す</string>
     <string name="settings_failedRotateToken">アクセストークンを再発行できませんでした</string>
     <string name="settings_fileAccessTokenDesc">ファイルアクセストークンは、このチャンネル内のファイルへのアクセスを保護します。再発行すると既存のファイルリンクがすべて無効になり、共有済みのリンクからファイルを開けなくなります。</string>
     <string name="settings_fileAccessTokenHelp">プライベートチャンネルでのみ使用します</string>
