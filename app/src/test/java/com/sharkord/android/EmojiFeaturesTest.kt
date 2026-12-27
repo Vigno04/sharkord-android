@@ -136,7 +136,7 @@ class EmojiFeaturesTest {
     @Test
     fun messageHtmlUtils_convertsMarkdownToHtmlSafely() {
         assertEquals(
-            "<strong>bold</strong> and <em>italic</em> and <s>strike</s> and <code>code</code>",
+            "<strong>bold</strong> and <em>italic</em> and ~~strike~~ and <code>code</code>",
             MessageHtmlUtils.markdownToHtml("**bold** and *italic* and ~~strike~~ and `code`")
         )
         assertEquals(
@@ -150,6 +150,30 @@ class EmojiFeaturesTest {
         assertEquals(
             "<pre><code>val x = 1</code></pre>",
             MessageHtmlUtils.markdownToHtml("```kotlin\nval x = 1\n```")
+        )
+    }
+
+    @Test
+    fun messageHtmlUtils_restoresHtmlFormattingToMarkdownForEditing() {
+        assertEquals(
+            "<p>see **this** and *that* and `code`</p>",
+            MessageHtmlUtils.restoreFormattingToMarkdown("<p>see <strong>this</strong> and <em>that</em> and <code>code</code></p>")
+        )
+        assertEquals(
+            "<p>***both*** and `**literal**`</p>",
+            MessageHtmlUtils.restoreFormattingToMarkdown("<p><strong><em>both</em></strong> and <code>**literal**</code></p>")
+        )
+        assertEquals(
+            "<p>```<br>val x = 1<br>```</p>",
+            MessageHtmlUtils.restoreFormattingToMarkdown("<p><pre><code>val x = 1</code></pre></p>")
+        )
+    }
+
+    @Test
+    fun messageHtmlUtils_rewritesCodeTagsToTtForAndroidHtml() {
+        assertEquals(
+            "<p>use <tt>foo()</tt> and <tt>bar</tt></p>",
+            MessageHtmlUtils.prepareCodeTagsForAndroidHtml("<p>use <code>foo()</code> and <pre><code>bar</code></pre></p>")
         )
     }
 

@@ -1,0 +1,3 @@
+- Preserved Markdown formatting (bold, italic, inline code, and code blocks) when editing existing messages.
+- Fixed inline code and code blocks rendering in monospace with a subtle background.
+- Stopped converting ~~strikethrough~~ to <s> tags that Sharkord server strips.

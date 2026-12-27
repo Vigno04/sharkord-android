@@ -586,11 +586,11 @@ fun ChatPanel(
                     
                     var processedText = text
 
-                    // Auto-link raw URLs
-                    processedText = autoLinkUrlRegex.replace(processedText) { match ->
-                        val url = match.value
-                        """<a target="_blank" rel="noopener noreferrer nofollow" href="$url">$url</a>"""
-                    }
+                    // Auto-link raw URLs outside <code>/<pre>/<a> blocks
+                    processedText = com.sharkord.android.utils.MessageHtmlUtils.autoLinkOutsideCode(
+                        processedText,
+                        autoLinkUrlRegex
+                    )
                     // Single-pass replacement for custom emotes and standard :shortcodes: (skips HTML tags & URLs)
                     val customEmojisByName = if (customEmojis.isNotEmpty()) {
                         customEmojis.associateBy { it.name }

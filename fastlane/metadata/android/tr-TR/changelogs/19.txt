@@ -1,0 +1,3 @@
+- Mevcut mesajları düzenlerken Markdown biçimlendirmesi (kalın, italik, satır içi kod ve kod blokları) artık korunuyor.
+- Satır içi kod ve kod bloklarının tek aralıklı yazı tipiyle görünmesi düzeltildi.
+- Sunucunun kaldırdığı <s> etiketi nedeniyle ~~üstü çizili~~ metinlerin dönüştürülmesi kaldırıldı.

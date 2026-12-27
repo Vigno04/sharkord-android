@@ -244,7 +244,8 @@ fun MessageItem(
     }
 
     val (spannedHtml, textWithTokens, trimStartOffset) = remember(preProcessedHtml) {
-        val spanned = HtmlCompat.fromHtml(preProcessedHtml, HtmlCompat.FROM_HTML_MODE_COMPACT)
+        val htmlForSpans = com.sharkord.android.utils.MessageHtmlUtils.prepareCodeTagsForAndroidHtml(preProcessedHtml)
+        val spanned = HtmlCompat.fromHtml(htmlForSpans, HtmlCompat.FROM_HTML_MODE_COMPACT)
         val rawStr = spanned.toString()
         val start = rawStr.indexOfFirst { !it.isWhitespace() }.let { if (it == -1) rawStr.length else it }
         val end = rawStr.indexOfLast { !it.isWhitespace() }.let { if (it == -1) start else it + 1 }
