@@ -172,7 +172,20 @@ object ImageCacheManager {
         }
     }
     private val inFlight = ConcurrentHashMap<String, Deferred<ImageCacheEntry?>>()
+    private val failedUrls = ConcurrentHashMap<String, Long>()
+    private const val FAILED_URL_TTL_MS = 5 * 60 * 1000L
     private val mutex = Mutex()
+
+    fun isKnownFailure(url: String): Boolean {
+        val failedAt = failedUrls[url] ?: return false
+        if (System.currentTimeMillis() - failedAt < FAILED_URL_TTL_MS) return true
+        failedUrls.remove(url)
+        return false
+    }
+
+    private fun isUnsupportedImageUrl(url: String): Boolean =
+        url.contains("data:image/svg", ignoreCase = true) ||
+            url.contains("data%3Aimage%2Fsvg", ignoreCase = true)
 
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private var hasTrimmedDiskCache = false
@@ -191,26 +204,42 @@ object ImageCacheManager {
         return inSampleSize
     }
 
+    /**
+     * Builds a stable cache key that strips rotating `accessToken`/`expires` query params
+     * on `/public/` file URLs while preserving `/media-proxy?url=...` query params.
+     */
+    internal fun stableCacheKey(url: String): String {
+        val qIdx = url.indexOf('?')
+        if (qIdx == -1) return url
+        val pathPart = url.substring(0, qIdx)
+        return if (pathPart.contains("/public/", ignoreCase = true) && !pathPart.contains("/media-proxy", ignoreCase = true)) {
+            pathPart
+        } else {
+            url
+        }
+    }
+
     internal fun getDiskCacheFile(url: String): java.io.File {
         // use a simple hash to generate a safe filename
-        val fileName = url.hashCode().toString() + ".img_cache"
+        val key = stableCacheKey(url)
+        val fileName = key.hashCode().toString() + ".img_cache"
         val cacheDir = java.io.File(SharkordClient.applicationContext.cacheDir, "images")
         if (!cacheDir.exists()) cacheDir.mkdirs()
         return java.io.File(cacheDir, fileName)
     }
 
-
-
     // loads an image from the network or returns a cached one if it was loaded recently
     suspend fun loadImage(url: String): ImageCacheEntry? {
         if (url.isBlank() || !url.startsWith("http", ignoreCase = true)) return null
+        if (isUnsupportedImageUrl(url) || isKnownFailure(url)) return null
 
         if (!hasTrimmedDiskCache) {
             hasTrimmedDiskCache = true
             com.sharkord.android.utils.DiskCacheManager.trim(SharkordClient.applicationContext)
         }
 
-        val cached = cache.get(url)
+        val memKey = stableCacheKey(url)
+        val cached = cache.get(memKey)
         if (cached != null) {
             return cached
         }
@@ -242,7 +271,7 @@ object ImageCacheManager {
                         if (bmp != null) {
                             Log.d(TAG, "Loaded image from disk cache: $url")
                             val entry = ImageCacheEntry(bitmap = bmp, animatedFile = animatedSource)
-                            cache.put(url, entry)
+                            cache.put(memKey, entry)
                             return@async entry
                         } else {
                             diskFile.delete() // Invalid cache file, delete it
@@ -283,21 +312,25 @@ object ImageCacheManager {
                         
                         if (bmp != null) {
                             Log.d(TAG, "Successfully downloaded and processed image from $url")
+                            failedUrls.remove(url)
                             val entry = ImageCacheEntry(bitmap = bmp, animatedFile = if (isAnimated) diskFile else null)
-                            cache.put(url, entry)
+                            cache.put(memKey, entry)
                             entry
                         } else {
                             Log.e(TAG, "Failed to decode/process bitmap from downloaded file for $url")
+                            failedUrls[url] = System.currentTimeMillis()
                             null
                         }
                     } else {
                         Log.e(TAG, "Failed to download image $url")
+                        failedUrls[url] = System.currentTimeMillis()
                         tempFile.delete()
                         null
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     Log.e(TAG, "Exception thrown while loading image from $url: ${e.message}", e)
+                    failedUrls[url] = System.currentTimeMillis()
                     null
                 } finally {
                     mutex.withLock {
@@ -309,18 +342,18 @@ object ImageCacheManager {
 
         return try {
             val result = deferred.await()
-            result ?: cache.get(url)
+            result ?: cache.get(memKey)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            cache.get(url)
+            cache.get(memKey)
         }
     }
 
     // extracts and caches a thumbnail frame from a remote video
     suspend fun loadVideoThumbnail(videoUrl: String): Bitmap? {
         if (videoUrl.isBlank() || !videoUrl.startsWith("http", ignoreCase = true)) return null
-        
-        val cached = cache.get(videoUrl)
+        val memKey = stableCacheKey(videoUrl)
+        val cached = cache.get(memKey)
         if (cached != null) {
             return cached.bitmap
         }
@@ -332,7 +365,7 @@ object ImageCacheManager {
                 val bmp = BitmapFactory.decodeFile(diskFile.absolutePath)
                 if (bmp != null) {
                     val entry = ImageCacheEntry(bmp)
-                    cache.put(videoUrl, entry)
+                    cache.put(memKey, entry)
                     return@withContext bmp
                 } else {
                     diskFile.delete()
@@ -389,7 +422,8 @@ object ImageCacheManager {
                         retriever.release()
                         retriever = android.media.MediaMetadataRetriever()
                         val safeVideoUrl = videoUrl.replace(" ", "%20")
-                        retriever.setDataSource(safeVideoUrl, HashMap<String, String>())
+                        val headers = com.sharkord.android.data.network.SharkordMediaDataSource.buildMediaHeaders(safeVideoUrl)
+                        retriever.setDataSource(safeVideoUrl, headers)
                         bmp = retriever.frameAtTime ?: retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     } catch (e: Exception) {
                         Log.e(TAG, "Failed to retrieve frame from network URL: ${e.message}")
@@ -398,13 +432,16 @@ object ImageCacheManager {
                 if (bmp != null) {
                     val finalBmp = processAndSaveImage(diskFile, null, bmp, 400, 100)
                     if (finalBmp != null) {
+                        Log.d(TAG, "Successfully generated video thumbnail for $videoUrl")
                         val entry = ImageCacheEntry(finalBmp)
-                        cache.put(videoUrl, entry)
+                        cache.put(memKey, entry)
                         finalBmp
                     } else {
+                        Log.e(TAG, "Failed to save video thumbnail for $videoUrl")
                         null
                     }
                 } else {
+                    Log.e(TAG, "Could not extract any frame for video thumbnail: $videoUrl")
                     null
                 }
             } catch (e: Exception) {
@@ -422,7 +459,7 @@ object ImageCacheManager {
 
     // retrieves an image from the cache synchronously, avoiding loading states if it already exists
     fun getCachedImage(url: String): ImageCacheEntry? {
-        return cache.get(url)
+        return cache.get(stableCacheKey(url))
     }
 
     // clears the cache
@@ -682,10 +719,10 @@ fun rememberAsyncImageState(url: String?): AsyncImageState {
 
     val cached = ImageCacheManager.getCachedImage(url)
     var loadedEntry by remember(url) { mutableStateOf(cached) }
-    var failed by remember(url) { mutableStateOf(false) }
+    var failed by remember(url) { mutableStateOf(cached == null && ImageCacheManager.isKnownFailure(url)) }
 
     LaunchedEffect(url) {
-        if (loadedEntry == null) {
+        if (loadedEntry == null && !failed) {
             val entry = ImageCacheManager.loadImage(url)
             if (entry != null) {
                 loadedEntry = entry

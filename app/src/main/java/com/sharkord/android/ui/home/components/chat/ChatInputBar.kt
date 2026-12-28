@@ -369,32 +369,37 @@ fun ChatInputBar(
         // Escape plain text before adding our own HTML markup. Otherwise the server
         // treats typed '<...>' sequences as tags and drops them.
         var processedText = MessageHtmlUtils.markdownToHtml(MessageHtmlUtils.escapeHtml(rawText))
-        // Replace role mentions first
-        val sortedRoles = roles.sortedByDescending { it.name.length }
-        sortedRoles.forEach { role ->
-            val escapedRoleName = MessageHtmlUtils.escapeHtml(role.name)
-            val roleRegex = Regex("(?<=^|\\s)@${Regex.escape(escapedRoleName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
-            processedText = processedText.replace(roleRegex) { matchResult ->
-                """<span data-type="role-mention" class="role-mention" data-role-id="${role.id}">${matchResult.value}</span>"""
+        // Replace role mentions, user mentions, and channel references only outside code blocks and links.
+        processedText = MessageHtmlUtils.transformOutsideCodeAndLinks(processedText) { segment ->
+            var updated = segment
+            // Replace role mentions first
+            val sortedRoles = roles.sortedByDescending { it.name.length }
+            sortedRoles.forEach { role ->
+                val escapedRoleName = MessageHtmlUtils.escapeHtml(role.name)
+                val roleRegex = Regex("(?<=^|\\s)@${Regex.escape(escapedRoleName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
+                updated = updated.replace(roleRegex) { matchResult ->
+                    """<span data-type="role-mention" class="role-mention" data-role-id="${role.id}">${matchResult.value}</span>"""
+                }
             }
-        }
-        // Replace user mentions
-        val sortedUsers = users.sortedByDescending { it.name.length }
-        sortedUsers.forEach { user ->
-            val escapedUserName = MessageHtmlUtils.escapeHtml(user.name)
-            val mentionRegex = Regex("(?<=^|\\s)@${Regex.escape(escapedUserName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
-            processedText = processedText.replace(mentionRegex) { matchResult ->
-                """<span data-type="mention" class="mention" data-user-id="${user.id}">${matchResult.value}</span>"""
+            // Replace user mentions
+            val sortedUsers = users.sortedByDescending { it.name.length }
+            sortedUsers.forEach { user ->
+                val escapedUserName = MessageHtmlUtils.escapeHtml(user.name)
+                val mentionRegex = Regex("(?<=^|\\s)@${Regex.escape(escapedUserName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
+                updated = updated.replace(mentionRegex) { matchResult ->
+                    """<span data-type="mention" class="mention" data-user-id="${user.id}">${matchResult.value}</span>"""
+                }
             }
-        }
-        // Replace channel references
-        val sortedChannels = channels.filter { !it.isDm }.sortedByDescending { it.name.length }
-        sortedChannels.forEach { channel ->
-            val escapedChannelName = MessageHtmlUtils.escapeHtml(channel.name)
-            val channelRegex = Regex("(?<=^|\\s)#${Regex.escape(escapedChannelName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
-            processedText = processedText.replace(channelRegex) { matchResult ->
-                """<span data-type="channel-reference" class="channel-reference" data-channel-id="${channel.id}">${matchResult.value}</span>"""
+            // Replace channel references
+            val sortedChannels = channels.filter { !it.isDm }.sortedByDescending { it.name.length }
+            sortedChannels.forEach { channel ->
+                val escapedChannelName = MessageHtmlUtils.escapeHtml(channel.name)
+                val channelRegex = Regex("(?<=^|\\s)#${Regex.escape(escapedChannelName)}(?=\\s|$|\\p{Punct})", RegexOption.IGNORE_CASE)
+                updated = updated.replace(channelRegex) { matchResult ->
+                    """<span data-type="channel-reference" class="channel-reference" data-channel-id="${channel.id}">${matchResult.value}</span>"""
+                }
             }
+            updated
         }
         onSend(processedText)
     }

@@ -71,7 +71,6 @@ import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.ContentCopy
 
-private val autoLinkUrlRegex = Regex("""(?i)\b(https?://[^\s]+)""")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -587,10 +586,7 @@ fun ChatPanel(
                     var processedText = text
 
                     // Auto-link raw URLs outside <code>/<pre>/<a> blocks
-                    processedText = com.sharkord.android.utils.MessageHtmlUtils.autoLinkOutsideCode(
-                        processedText,
-                        autoLinkUrlRegex
-                    )
+                    processedText = com.sharkord.android.utils.MessageHtmlUtils.autoLinkOutsideCode(processedText)
                     // Single-pass replacement for custom emotes and standard :shortcodes: (skips HTML tags & URLs)
                     val customEmojisByName = if (customEmojis.isNotEmpty()) {
                         customEmojis.associateBy { it.name }

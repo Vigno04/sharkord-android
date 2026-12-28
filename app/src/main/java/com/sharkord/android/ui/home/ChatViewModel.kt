@@ -260,7 +260,7 @@ class ChatViewModel : ViewModel() {
         }
         
         val htmlContent = if (trimmed.isNotEmpty()) {
-            "<p>${trimmed.replace("\n", "<br>")}</p>"
+            com.sharkord.android.utils.MessageHtmlUtils.toParagraphHtml(trimmed)
         } else ""
 
         val replyToId = _uiState.value.replyTarget?.id
@@ -313,7 +313,7 @@ class ChatViewModel : ViewModel() {
             return
         }
 
-        val htmlContent = "<p>${trimmed.replace("\n", "<br>")}</p>"
+        val htmlContent = com.sharkord.android.utils.MessageHtmlUtils.toParagraphHtml(trimmed)
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true, errorMessage = null) }

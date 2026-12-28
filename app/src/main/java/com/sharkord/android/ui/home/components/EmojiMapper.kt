@@ -16,7 +16,10 @@ object EmojiMapper {
     private const val TAG = "EmojiMapper"
 
     private val shortcodeTokenRegex = Regex(""":([a-zA-Z0-9_+-]+):""")
-    private val htmlTagOrUrlRegex = Regex("""<[^>]+>|https?://\S+""", RegexOption.IGNORE_CASE)
+    private val htmlTagOrUrlRegex = Regex(
+        """<pre\b[^>]*>[\s\S]*?</pre>|<code\b[^>]*>[\s\S]*?</code>|<[^>]+>|https?://\S+""",
+        RegexOption.IGNORE_CASE
+    )
 
     @Volatile
     private var emojiMap: Map<String, String>? = null
