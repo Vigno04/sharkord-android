@@ -1,0 +1,4 @@
+- Rich WhatsApp-style link previews for Amazon, YouTube, Google redirects, and more in a unified compact card layout.
+- Fixed tap targets in multi-link messages and hid uninformative link previews (thanks @jinz9jinz8).
+- Replaced regex HTML handling with a dedicated parser for cleaner code blocks, mentions, and Markdown rendering.
+- Improved audio/video playback and disk caching with shared proxy/SSO cookies and stable image cache keys.

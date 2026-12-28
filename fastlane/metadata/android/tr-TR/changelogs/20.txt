@@ -1,0 +1,4 @@
+- Amazon, YouTube, Google yönlendirmeleri ve diğer siteler için tek tip kompakt kartta zengin bağlantı önizlemeleri eklendi.
+- Çok bağlantılı mesajlarda dokunma hedefleri düzeltildi ve bilgi içermeyen önizlemeler gizlendi (teşekkürler @jinz9jinz8).
+- Daha temiz kod blokları, bahsetmeler ve Markdown işleme için özel HTML ayrıştırıcı eklendi.
+- Paylaşılan proxy/SSO çerezleri ve disk önbelleği ile ses/video oynatma ve görsel önbellekleme iyileştirildi.
