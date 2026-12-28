@@ -947,12 +947,11 @@ fun MessageItem(
                         val isCard = meta.kind == "open_graph" || meta.kind == "fallback"
                         if (!isImageOnlyPreview && !isCard) return@forEach
 
-                        // X often returns its brand name as the entire preview.
-                        if (openGraphImageUrl == null && meta.description.isNullOrBlank()) {
-                            val title = meta.title.orEmpty().trim()
-                            if (title.isEmpty() || title == "X") return@forEach
-                            if (title.equals(meta.siteName?.trim(), ignoreCase = true)) return@forEach
-                        }
+                        if (openGraphImageUrl == null &&
+                            meta.description.isNullOrBlank() &&
+                            meta.siteName.orEmpty().trim().length <= 1 &&
+                            meta.title.orEmpty().trim().length <= 1
+                        ) return@forEach
 
                         if (isImageOnlyPreview) {
                             val targetUrl = if (meta.kind == "media") meta.url else (openGraphImageUrl ?: meta.url)
