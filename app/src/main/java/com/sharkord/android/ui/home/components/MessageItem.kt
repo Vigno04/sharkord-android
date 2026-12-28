@@ -115,25 +115,25 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendSegmentWithMe
         val role = sortedRoles.find { it.name.equals(rawName, ignoreCase = true) }
         if (role != null) {
             val roleColor = com.sharkord.android.utils.ColorUtils.parseColorOrNull(role.color) ?: accentColor
-            pushStringAnnotation(tag = "role_mention", annotation = role.id.toString())
+            val annotationIndex = pushStringAnnotation(tag = "role_mention", annotation = role.id.toString())
             pushStyle(androidx.compose.ui.text.SpanStyle(
                 color = roleColor,
                 background = roleColor.copy(alpha = 0.18f),
                 fontWeight = FontWeight.Bold
             ))
             append(mentionText)
-            pop()
+            pop(annotationIndex)
         } else {
             val user = sortedUsers.find { it.name.equals(rawName, ignoreCase = true) }
             if (user != null) {
-                pushStringAnnotation(tag = "mention", annotation = user.id.toString())
+                val annotationIndex = pushStringAnnotation(tag = "mention", annotation = user.id.toString())
                 pushStyle(androidx.compose.ui.text.SpanStyle(
                     color = accentColor,
                     background = accentBgColor,
                     fontWeight = FontWeight.Bold
                 ))
                 append(mentionText)
-                pop()
+                pop(annotationIndex)
             } else {
                 append(mentionText)
             }
@@ -343,14 +343,14 @@ fun MessageItem(
                     val userId = matchResult.groupValues[2]
                     val usernameText = matchResult.groupValues[3]
                     
-                    pushStringAnnotation(tag = "mention", annotation = userId)
+                    val annotationIndex = pushStringAnnotation(tag = "mention", annotation = userId)
                     pushStyle(androidx.compose.ui.text.SpanStyle(
                         color = accentColor,
                         background = accentBgColor,
                         fontWeight = FontWeight.Bold
                     ))
                     append(usernameText)
-                    pop()
+                    pop(annotationIndex)
                 } else if (type == "ROLE_MENTION") {
                     val roleId = matchResult.groupValues[2]
                     val roleNameText = matchResult.groupValues[3]
@@ -358,7 +358,7 @@ fun MessageItem(
                         ?: roles.find { it.name.equals(roleNameText.removePrefix("@").trim(), ignoreCase = true) }
                     val roleColor = com.sharkord.android.utils.ColorUtils.parseColorOrNull(matchedRole?.color) ?: accentColor
 
-                    pushStringAnnotation(tag = "role_mention", annotation = (matchedRole?.id ?: roleId).toString())
+                    val annotationIndex = pushStringAnnotation(tag = "role_mention", annotation = (matchedRole?.id ?: roleId).toString())
                     pushStyle(androidx.compose.ui.text.SpanStyle(
                         color = roleColor,
                         background = roleColor.copy(alpha = 0.18f),
@@ -370,30 +370,30 @@ fun MessageItem(
                         "@${matchedRole?.name ?: "Role"}"
                     }
                     append(displayText)
-                    pop()
+                    pop(annotationIndex)
                 } else if (type == "CHANNEL_REF") {
                     val chId = matchResult.groupValues[2]
                     val chNameText = matchResult.groupValues[3]
 
-                    pushStringAnnotation(tag = "channel_ref", annotation = chId)
+                    val annotationIndex = pushStringAnnotation(tag = "channel_ref", annotation = chId)
                     pushStyle(androidx.compose.ui.text.SpanStyle(
                         color = accentColor,
                         background = accentBgColor,
                         fontWeight = FontWeight.SemiBold
                     ))
                     append(chNameText.ifEmpty { "#channel" })
-                    pop()
+                    pop(annotationIndex)
                 } else if (type == "LINK") {
                     val url = matchResult.groupValues[2]
                     val linkText = matchResult.groupValues[3]
                     
-                    pushStringAnnotation(tag = "URL", annotation = url)
+                    val annotationIndex = pushStringAnnotation(tag = "URL", annotation = url)
                     pushStyle(androidx.compose.ui.text.SpanStyle(
                         color = accentColor,
                         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
                     ))
                     append(linkText)
-                    pop()
+                    pop(annotationIndex)
                 }
 
                 lastIndex = matchResult.range.last + 1
@@ -660,7 +660,7 @@ fun MessageItem(
                                     }
                                 }
                             }
-                            .pointerInput(Unit) {
+                            .pointerInput(annotatedContent) {
                                 detectTapGestures(
                                     onPress = { pos ->
                                         var urlAtPos: String? = null
@@ -939,11 +939,21 @@ fun MessageItem(
 
                     shownEmbeds.forEach { (embedKey, meta) ->
                         val isImageOnlyMedia = meta.kind == "media" && meta.mediaType == "image"
-                        val openGraphImageUrl = meta.images?.firstOrNull() ?: meta.url.takeIf { meta.mediaType == "image" }
+                        val openGraphImageUrl = meta.images?.firstOrNull { it.isNotBlank() } ?: meta.url.takeIf { meta.mediaType == "image" }
                         val hasTextContent = !meta.title.isNullOrBlank() || !meta.description.isNullOrBlank() || !meta.siteName.isNullOrBlank()
                         
                         val isImageOnlyPreview = isImageOnlyMedia || (meta.kind == "open_graph" && !hasTextContent && openGraphImageUrl != null)
                         
+                        val isCard = meta.kind == "open_graph" || meta.kind == "fallback"
+                        if (!isImageOnlyPreview && !isCard) return@forEach
+
+                        // X often returns its brand name as the entire preview.
+                        if (openGraphImageUrl == null && meta.description.isNullOrBlank()) {
+                            val title = meta.title.orEmpty().trim()
+                            if (title.isEmpty() || title == "X") return@forEach
+                            if (title.equals(meta.siteName?.trim(), ignoreCase = true)) return@forEach
+                        }
+
                         if (isImageOnlyPreview) {
                             val targetUrl = if (meta.kind == "media") meta.url else (openGraphImageUrl ?: meta.url)
                             val imageUrl = if (targetUrl.startsWith("http")) targetUrl else "${SharkordClient.currentServerUrl}/public/${android.net.Uri.encode(targetUrl)}"
@@ -1001,7 +1011,7 @@ fun MessageItem(
                                     )
                                 }
                             }
-                        } else if ((meta.kind == "open_graph" && hasTextContent) || meta.kind == "fallback") {
+                        } else {
                             Box(
                                 modifier = Modifier
                                     .padding(top = 4.dp)
