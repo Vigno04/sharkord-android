@@ -928,7 +928,7 @@ fun MessageItem(
                     val indexedEmbeds = message.metadata.mapIndexed { idx, meta ->
                         val embedKey = "${message.id}:${meta.url.ifBlank { idx.toString() }}"
                         embedKey to meta
-                    }.filter { (embedKey, _) -> embedKey !in hiddenEmbedKeys }
+                    }.filter { (embedKey, meta) -> embedKey !in hiddenEmbedKeys && meta.shouldShowPreview() }
 
                     val shownEmbeds = if (isEmbedsExpanded) indexedEmbeds else indexedEmbeds.take(1)
                     val collapsedCount = indexedEmbeds.size - shownEmbeds.size
@@ -938,20 +938,10 @@ fun MessageItem(
                     }
 
                     shownEmbeds.forEach { (embedKey, meta) ->
-                        val isImageOnlyMedia = meta.kind == "media" && meta.mediaType == "image"
-                        val openGraphImageUrl = meta.images?.firstOrNull { it.isNotBlank() } ?: meta.url.takeIf { meta.mediaType == "image" }
-                        val hasTextContent = !meta.title.isNullOrBlank() || !meta.description.isNullOrBlank() || !meta.siteName.isNullOrBlank()
-                        
-                        val isImageOnlyPreview = isImageOnlyMedia || (meta.kind == "open_graph" && !hasTextContent && openGraphImageUrl != null)
-                        
-                        val isCard = meta.kind == "open_graph" || meta.kind == "fallback"
-                        if (!isImageOnlyPreview && !isCard) return@forEach
 
-                        if (openGraphImageUrl == null &&
-                            meta.description.isNullOrBlank() &&
-                            meta.siteName.orEmpty().trim().length <= 1 &&
-                            meta.title.orEmpty().trim().length <= 1
-                        ) return@forEach
+                        val openGraphImageUrl = meta.previewImageUrl
+                        val hasTextContent = !meta.title.isNullOrBlank() || !meta.description.isNullOrBlank() || !meta.siteName.isNullOrBlank()
+                        val isImageOnlyPreview = meta.kind == "media" || (meta.kind == "open_graph" && !hasTextContent)
 
                         if (isImageOnlyPreview) {
                             val targetUrl = if (meta.kind == "media") meta.url else (openGraphImageUrl ?: meta.url)
