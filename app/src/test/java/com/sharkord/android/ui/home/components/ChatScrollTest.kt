@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,5 +44,18 @@ class ChatScrollTest {
         assertFalse(larger.copy(itemCount = 100).grewSince(end))
         assertFalse(larger.copy(viewportHeight = 600).grewSince(end))
         assertFalse(larger.copy(viewportWidth = 320).grewSince(end))
+    }
+
+    @Test
+    fun countsNewMessagesAfterPreviousLastId() {
+        assertEquals(2, countNewMessages(listOf(10, 11, 12, 13), previousLastId = 11))
+        assertEquals(0, countNewMessages(listOf(10, 11), previousLastId = 11))
+    }
+
+    @Test
+    fun handlesDeletedLastMessageWithAndWithoutSimultaneousArrival() {
+        assertEquals(0, countNewMessages(listOf(10, 11), previousLastId = 12))
+        assertEquals(1, countNewMessages(listOf(10, 11, 13), previousLastId = 12))
+        assertEquals(2, countNewMessages(listOf(10, 11, 13, 14), previousLastId = 12))
     }
 }

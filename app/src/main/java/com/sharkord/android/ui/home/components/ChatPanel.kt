@@ -239,12 +239,12 @@ fun ChatPanel(
             return@LaunchedEffect
         }
         // Removing the last message also changes its ID, but adds no unread messages.
-        val previousIndex = uiState.messages.indexOfLast { it.id == previousId }
-        if (previousIndex < 0) return@LaunchedEffect
+        val newMessageCount = countNewMessages(uiState.messages.map { it.id }, previousId)
+        if (newMessageCount == 0) return@LaunchedEffect
         if (wasFollowingEnd || lastMessage.userId == ownUserId) {
             scrollToEnd(animate = true)
         } else {
-            unreadNewCount += uiState.messages.lastIndex - previousIndex
+            unreadNewCount += newMessageCount
         }
     }
 

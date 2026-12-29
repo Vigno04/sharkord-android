@@ -25,3 +25,12 @@ internal data class ChatEndLayout(
                 oldHeight != null && height > oldHeight
             }
 }
+
+// Count messages appended after previousLastId. If previousLastId was removed
+// in the same update, fall back to IDs greater than it so deletions add zero
+// while simultaneous new arrivals are still counted.
+internal fun countNewMessages(messageIds: List<Int>, previousLastId: Int): Int {
+    val previousIndex = messageIds.indexOfLast { it == previousLastId }
+    if (previousIndex >= 0) return messageIds.lastIndex - previousIndex
+    return messageIds.count { it > previousLastId }
+}
