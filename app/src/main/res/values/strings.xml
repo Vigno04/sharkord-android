@@ -408,6 +408,12 @@
     <string name="settings_allowUploadsLabel">Allow uploads</string>
     <string name="settings_askPasswordFirstJoinDesc">If enabled, users only need to enter the server password the first time they join.</string>
     <string name="settings_askPasswordFirstJoinLabel">Ask for password only on first join</string>
+    <string name="settings_appThemeColorDesc">Pick the accent color used across the app. The selected color is saved on this device.</string>
+    <string name="settings_appThemeColorInvalid">Enter a valid hex color, for example #5865F2.</string>
+    <string name="settings_appThemeColorLabel">App theme color</string>
+    <string name="settings_appThemeReset">Reset to default</string>
+    <string name="settings_appThemeSaved">Theme color updated</string>
+    <string name="settings_appearanceGroup">APPEARANCE</string>
     <string name="settings_assignRoleTitle">Assign Role</string>
     <string name="settings_assignedRoleLabel">Assigned Role:</string>
     <string name="settings_audioSettingsGroup">AUDIO SETTINGS</string>

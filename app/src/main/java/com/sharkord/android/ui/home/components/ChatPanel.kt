@@ -550,14 +550,14 @@ fun ChatPanel(
                             } else {
                                 stringResource(id = R.string.chat_newMessagesPlural, unreadNewCount)
                             },
-                            color = SharkordTheme.colors.foregroundText,
+                            color = SharkordTheme.colors.onAccentColor,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = SharkordTheme.colors.foregroundText,
+                            tint = SharkordTheme.colors.onAccentColor,
                             modifier = Modifier.size(16.dp)
                         )
                     }

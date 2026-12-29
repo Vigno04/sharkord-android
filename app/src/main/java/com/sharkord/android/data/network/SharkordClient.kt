@@ -156,6 +156,7 @@ object SharkordClient {
         applicationContext = context.applicationContext
         session = SessionManager(applicationContext)
         voiceEngine = VoiceEngine(applicationContext, webSocket)
+        com.sharkord.android.ui.theme.AppThemeManager.initialize(applicationContext)
         com.sharkord.android.utils.NotificationHelper.createNotificationChannel(applicationContext)
     }
 

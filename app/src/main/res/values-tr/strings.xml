@@ -528,6 +528,12 @@
     <string name="settings_argSelectValuePlaceholder">Değer seçin...</string>
     <string name="settings_argTrue">Doğru</string>
     <string name="settings_argValuePlaceholder">%1$s girin...</string>
+    <string name="settings_appThemeColorDesc">Uygulama genelinde kullanılan vurgu rengini seçin. Seçilen renk bu cihazda kaydedilir.</string>
+    <string name="settings_appThemeColorInvalid">Geçerli bir hex rengi girin, örneğin #5865F2.</string>
+    <string name="settings_appThemeColorLabel">Uygulama tema rengi</string>
+    <string name="settings_appThemeReset">Varsayılana sıfırla</string>
+    <string name="settings_appThemeSaved">Tema rengi güncellendi</string>
+    <string name="settings_appearanceGroup">GÖRÜNÜM</string>
     <string name="settings_askPasswordFirstJoinDesc">Parola yalnızca ilk katılımda sorulur.</string>
     <string name="settings_askPasswordFirstJoinLabel">Parolayı yalnızca ilk katılımda sor</string>
     <string name="settings_assignRoleTitle">Rol Ata</string>

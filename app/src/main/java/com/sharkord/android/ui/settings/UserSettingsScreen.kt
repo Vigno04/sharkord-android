@@ -1,6 +1,9 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.theme.AppThemeManager
+import com.sharkord.android.ui.theme.DEFAULT_THEME_COLOR_HEX
 import com.sharkord.android.ui.theme.SharkordTheme
+import com.sharkord.android.ui.theme.normalizeThemeColorHex
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -1305,7 +1308,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                     ) {
-                        Text(androidx.compose.ui.res.stringResource(com.sharkord.android.R.string.settings_openSettings), color = Color.White)
+                        Text(androidx.compose.ui.res.stringResource(com.sharkord.android.R.string.settings_openSettings), color = SharkordTheme.colors.onAccentColor)
                     }
                 }
             }
@@ -1327,6 +1330,112 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
     } else {
         "${maxDiskCacheMb} MB"
     }
+
+    val context = LocalContext.current
+    val currentThemeColor by AppThemeManager.themeColor.collectAsState()
+    var themeColorInput by remember { mutableStateOf(currentThemeColor) }
+    var themeColorError by remember { mutableStateOf(false) }
+    LaunchedEffect(currentThemeColor) {
+        themeColorInput = currentThemeColor
+        themeColorError = false
+    }
+    val applyThemeColor: (String, Boolean) -> Unit = { color, showToast ->
+        val applied = AppThemeManager.setThemeColor(color)
+        if (applied != null) {
+            themeColorInput = applied
+            themeColorError = false
+            if (showToast) {
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.settings_appThemeSaved),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        } else {
+            themeColorError = true
+        }
+    }
+    val themeColorPresets = listOf(
+        DEFAULT_THEME_COLOR_HEX, "#F44336", "#E91E63", "#9C27B0", "#673AB7", "#3F51B5",
+        "#2196F3", "#03A9F4", "#00BCD4", "#009688", "#4CAF50", "#8BC34A",
+        "#FFEB3B", "#FFC107", "#FF9800", "#FF5722", "#795548", "#9E9E9E", "#607D8B"
+    )
+
+    SettingsSection(title = stringResource(R.string.settings_appearanceGroup), cardColor = cardColor, foregroundText = foregroundText) {
+        Text(stringResource(R.string.settings_appThemeColorLabel), color = foregroundText, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(stringResource(R.string.settings_appThemeColorDesc), color = primaryText, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(12.dp))
+        LazyRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(themeColorPresets) { preset ->
+                val isSelected = normalizeThemeColorHex(themeColorInput)?.equals(preset, ignoreCase = true) == true
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(com.sharkord.android.utils.ColorUtils.parseColorOrNull(preset) ?: Color.Transparent)
+                        .clickable {
+                            themeColorInput = preset
+                            themeColorError = false
+                            applyThemeColor(preset, false)
+                        }
+                        .border(
+                            width = if (isSelected) 3.dp else 0.dp,
+                            color = if (isSelected) foregroundText else Color.Transparent,
+                            shape = CircleShape
+                        )
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = themeColorInput,
+            onValueChange = {
+                themeColorInput = it
+                themeColorError = false
+            },
+            label = { Text(stringResource(R.string.settings_appThemeColorLabel) + " (Hex)", color = primaryText) },
+            isError = themeColorError,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedTextColor = foregroundText,
+                unfocusedTextColor = primaryText,
+                focusedIndicatorColor = if (themeColorError) Color(0xFFEF4444) else accentColor,
+                cursorColor = accentColor
+            )
+        )
+        if (themeColorError) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(stringResource(R.string.settings_appThemeColorInvalid), color = Color(0xFFEF4444), fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { applyThemeColor(themeColorInput, true) },
+                colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+            ) {
+                Text(stringResource(R.string.common_save))
+            }
+            OutlinedButton(
+                onClick = {
+                    themeColorInput = DEFAULT_THEME_COLOR_HEX
+                    applyThemeColor(DEFAULT_THEME_COLOR_HEX, true)
+                },
+                border = androidx.compose.foundation.BorderStroke(1.dp, primaryText.copy(alpha = 0.4f))
+            ) {
+                Text(stringResource(R.string.settings_appThemeReset), color = foregroundText)
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
 
     SettingsSection(title = stringResource(com.sharkord.android.R.string.settings_securityAccessGroup), cardColor = cardColor, foregroundText = foregroundText) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1361,7 +1470,6 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    val context = LocalContext.current
     val updatePrefs = remember { context.getSharedPreferences("SharkordSettings", android.content.Context.MODE_PRIVATE) }
     var checkUpdatesOnStartup by remember { mutableStateOf(!updatePrefs.getBoolean("never_remind_updates", false)) }
     val alwaysShowAllEmbeds by viewModel.alwaysShowAllEmbeds.collectAsState()
