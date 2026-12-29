@@ -1,0 +1,3 @@
+- Stabilizzato lo scorrimento della chat quando arrivano nuovi messaggi, si carica la cronologia o si espandono le anteprime dei link (grazie @jinz9jinz8).
+- La tastiera ora resta nascosta di default senza rimuovere il focus dal campo di inserimento.
+- Corretto il conteggio dei messaggi non letti quando l'ultimo messaggio viene eliminato insieme all'arrivo di un nuovo messaggio.

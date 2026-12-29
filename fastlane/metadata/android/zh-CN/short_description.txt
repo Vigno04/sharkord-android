@@ -1,0 +1,1 @@
+Sharkord 是一款类似 Discord 的自托管通信应用。

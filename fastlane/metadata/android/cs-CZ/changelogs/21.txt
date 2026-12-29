@@ -1,0 +1,3 @@
+- Stabilizováno posouvání chatu při příchodu nových zpráv, načítání starší historie i rozbalování náhledů odkazů (díky @jinz9jinz8).
+- Softwarová klávesnice nyní zůstává ve výchozím nastavení skrytá bez ztráty zaměření textového pole.
+- Opraveno počítání nepřečtených zpráv při smazání poslední zprávy současně s příchodem nové.

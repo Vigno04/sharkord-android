@@ -1,0 +1,13 @@
+Sharkord est un client de communication open-source et auto-hébergé conçu comme une alternative indépendante aux plateformes de messagerie propriétaires. Connectez-vous à votre propre serveur Sharkord et gardez le contrôle total sur vos données, votre voix et vos conversations.
+
+Fonctionnalités :
+• Discussion texte en temps réel : discutez dans des salons publics ou privés avec Markdown, mentions et émojis personnalisés.
+• Médias et pièces jointes : partagez images, vidéos, notes vocales et documents avec lecture et aperçus intégrés.
+• Salons vocaux à faible latence : basés sur WebRTC et Mediasoup pour des appels vocaux de groupe clairs et réactifs.
+• Appels vidéo et caméra : rejoignez des conversations vidéo en grille multi-utilisateurs avec bascule caméra avant/arrière.
+• Partage d'écran : regardez des diffusions en haute définition ou partagez votre propre écran depuis Android.
+• Picture-in-Picture (PiP) : continuez à regarder les partages d'écran et vidéos dans une fenêtre flottante.
+• Audio en arrière-plan : restez connecté aux salons vocaux tout en utilisant d'autres applications.
+• Administration serveur et salons : gérez paramètres, rôles, permissions, invitations et salons en déplacement.
+• Sécurité biométrique : protégez l'accès à l'application par empreinte digitale ou biométrie.
+• Respect de la vie privée : aucun traceur tiers, aucun SDK d'analyse et contrôle total de vos communications.

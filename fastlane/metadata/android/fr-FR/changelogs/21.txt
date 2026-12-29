@@ -1,0 +1,3 @@
+- Stabilisation du défilement du chat lors de l'arrivée de nouveaux messages, du chargement de l'historique ou de l'expansion des aperçus de liens (merci @jinz9jinz8).
+- Le clavier reste désormais masqué par défaut sans retirer le focus du champ de saisie.
+- Correction du compteur de messages non lus lorsque le dernier message est supprimé en même temps qu'un nouveau arrive.

@@ -1,0 +1,1 @@
+Sharkord est une app de communication auto-hébergée similaire à Discord.

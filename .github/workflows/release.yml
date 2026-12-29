@@ -1,8 +1,6 @@
 name: Build and Release Split APKs
 
 on:
-  release:
-    types: [published, created, edited]
   push:
     tags:
       - 'v*'
@@ -41,6 +39,9 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ${{ runner.temp }}/release.keystore
         env:
           HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest
 
       - name: Build and Sign Release APKs
         run: ./gradlew assembleRelease

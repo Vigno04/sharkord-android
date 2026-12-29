@@ -1,0 +1,13 @@
+Sharkord je open-source, self-hosted komunikační klient navržený jako nezávislá alternativa k proprietárním chatovacím platformám. Připojte se ke svému vlastnímu serveru Sharkord a mějte plnou kontrolu nad svými daty, hlasem a konverzacemi.
+
+Funkce:
+• Textový chat v reálném čase: chatujte ve veřejných nebo soukromých kanálech s podporou Markdownu, zmínek a vlastních emoji.
+• Média a přílohy: sdílejte obrázky, videa, hlasové zprávy a dokumenty s vestavěným přehráváním a náhledy.
+• Hlasové kanály s nízkou latencí: postavené na WebRTC a Mediasoup pro čistou skupinovou hlasovou komunikaci.
+• Videohovory a kamera: připojte se k videohovorům s mřížkovým zobrazením více uživatelů a přepínáním přední/zadní kamery.
+• Sdílení obrazovky: sledujte přenosy obrazovky ve vysokém rozlišení nebo sdílejte vlastní obrazovku přímo z Androidu.
+• Obraz v obraze (PiP): sledujte sdílenou obrazovku a video v plovoucím okně i při používání jiných aplikací.
+• Hlas na pozadí: zůstaňte připojeni v hlasových kanálech i při přepnutí do jiných aplikací díky službě na pozadí.
+• Správa serveru a kanálů: spravujte nastavení serveru, role, oprávnění, pozvánky a strukturu kanálů přímo z telefonu.
+• Biometrické zabezpečení: chraňte přístup k aplikaci pomocí otisku prstu nebo biometrického ověření.
+• Zaměřeno na soukromí: žádné sledovací nástroje třetích stran, žádné analytické SDK a plná kontrola nad komunikací.

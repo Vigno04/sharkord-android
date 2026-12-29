@@ -1,0 +1,3 @@
+- Se estabilizó el desplazamiento del chat cuando llegan mensajes nuevos, se carga historial antiguo o se expanden las vistas previas de enlaces (gracias @jinz9jinz8).
+- El teclado ahora permanece oculto por defecto sin quitar el foco del campo de texto.
+- Se corrigió el conteo de mensajes no leídos cuando el último mensaje se elimina al mismo tiempo que llega uno nuevo.
