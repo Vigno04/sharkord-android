@@ -13,6 +13,8 @@
     <img src="https://img.shields.io/badge/Android-9.0%2B%20(API%2028)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 9.0+" />
     <img src="https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin & Jetpack Compose" />
   </p>
+
+  <p><a href="README.md">English</a> • <a href="README.tr.md">Türkçe</a></p>
 </div>
 
 ---
