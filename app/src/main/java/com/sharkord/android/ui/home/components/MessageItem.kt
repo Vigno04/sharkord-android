@@ -5,6 +5,13 @@ import android.media.MediaPlayer
  import android.net.Uri
 import android.util.Log
 import android.widget.VideoView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import com.sharkord.android.data.model.MessageMetadata
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1183,22 +1190,21 @@ fun MessageItem(
                     val shownEmbeds = if (isEmbedsExpanded) indexedEmbeds else indexedEmbeds.take(1)
                     val collapsedCount = indexedEmbeds.size - shownEmbeds.size
 
-                    if (shownEmbeds.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                    val previews = shownEmbeds.mapNotNull { (embedKey, rawMeta) ->
+                        key(embedKey) {
+                            var meta by remember(rawMeta) {
+                                mutableStateOf(LinkPreviewEnricher.peekCached(rawMeta))
+                            }
+                            LaunchedEffect(rawMeta) {
+                                if (rawMeta.needsEnrichment()) {
+                                    meta = LinkPreviewEnricher.enrichIfNeeded(rawMeta)
+                                }
+                            }
+                            if (meta.shouldShowPreview()) embedKey to meta else null
+                        }
                     }
 
-                    shownEmbeds.forEach { (embedKey, rawMeta) ->
-                        var meta by remember(embedKey, rawMeta) {
-                            mutableStateOf(LinkPreviewEnricher.peekCached(rawMeta))
-                        }
-                        LaunchedEffect(embedKey, rawMeta.url) {
-                            if (rawMeta.needsEnrichment()) {
-                                meta = LinkPreviewEnricher.enrichIfNeeded(rawMeta)
-                            }
-                        }
-
-                        if (!meta.shouldShowPreview()) return@forEach
-
+                    AnimatedPreviews(previews) { embedKey, meta ->
                         val youtubeVideoId = extractYoutubeVideoId(meta.url)
                         val youtubeFallbackThumb = youtubeVideoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
                         val openGraphImageUrl = if (youtubeVideoId != null) {
@@ -1293,7 +1299,6 @@ fun MessageItem(
                                 meta.domainName == "vimeo.com"
 
                             // Compact uniform horizontal card: text on the left, fixed square thumbnail on the right.
-                            // Every card has the exact same height (92.dp) so the chat list never jumps.
                             Box(
                                 modifier = Modifier
                                     .padding(top = 4.dp)
@@ -1573,6 +1578,31 @@ fun MessageItem(
 
 
 // helpers
+
+@Composable
+private fun AnimatedPreviews(
+    previews: List<Pair<String, MessageMetadata>>,
+    render: @Composable (String, MessageMetadata) -> Unit
+) {
+    AnimatedContent(
+        targetState = previews,
+        modifier = Modifier.fillMaxWidth(),
+        transitionSpec = {
+            (fadeIn(tween(180)) togetherWith fadeOut(tween(120)))
+                .using(SizeTransform { _, _ -> tween(220) })
+        },
+        label = "Link previews"
+    ) { visible ->
+        if (visible.isNotEmpty()) {
+            Column {
+                Spacer(modifier = Modifier.height(6.dp))
+                visible.forEach { (id, meta) -> key(id) { render(id, meta) } }
+            }
+        } else {
+            Spacer(Modifier.height(0.dp))
+        }
+    }
+}
 
 private fun formatTimestamp(epochMs: Long): String {
     val now = System.currentTimeMillis()

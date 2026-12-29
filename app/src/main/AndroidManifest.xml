@@ -31,6 +31,7 @@
         
         <activity
             android:name=".MainActivity"
+            android:windowSoftInputMode="stateHidden|adjustNothing"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|colorMode|smallestScreenSize"

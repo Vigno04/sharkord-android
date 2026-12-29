@@ -41,7 +41,7 @@ fun ChatBottomPanel(
     onInputTextChanged: (TextFieldValue) -> Unit,
     onType: (String) -> Unit,
     isAtBottom: Boolean,
-    messagesCount: Int,
+    bottomIndex: Int,
     listState: LazyListState,
     bgColor: Color,
     cardColor: Color,
@@ -113,8 +113,8 @@ fun ChatBottomPanel(
     }
 
     LaunchedEffect(bottomPanelDp) {
-        if (wasAtBottom && messagesCount > 0) {
-            listState.scrollToItem(messagesCount - 1)
+        if (wasAtBottom && bottomIndex > 0) {
+            listState.scrollToItem(bottomIndex)
         }
     }
 

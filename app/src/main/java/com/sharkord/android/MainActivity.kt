@@ -2,7 +2,6 @@ package com.sharkord.android
 
 import android.os.Bundle
 import android.content.Intent
-import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.enableEdgeToEdge
@@ -52,7 +51,6 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         com.sharkord.android.data.network.SharkordClient.initialize(applicationContext)
         enableEdgeToEdge()
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         window.setBackgroundDrawableResource(android.R.color.transparent)
         setContent {
             val voiceViewModel: com.sharkord.android.ui.voice.VoiceViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
