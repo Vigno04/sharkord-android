@@ -38,6 +38,7 @@ Add `<versionCode>.txt` under `fastlane/metadata/android/<locale>/changelogs/` f
 - `zh-CN` (Chinese)
 
 Keep these short (3–5 bullets). F-Droid displays them straight on the app page. See [Writing Release Info](#writing-release-info) below.
+Chengelogs can be translates using ai or traditional method since they are less important, try and keep normal translations checked by humans.
 
 ### 4. Make a dedicated release commit
 Don't mix code fixes into the release commit. Stage only the version bump and changelog files:
@@ -90,7 +91,7 @@ Double-check the Actions run afterwards to make sure all 4 APKs landed on the re
 
 ## Writing Release Info
 
-Borrowing from how bigger OSS projects (Keep a Changelog, Signal, Element, etc.) write release notes, the goal is to make notes **easy to scan for users** rather than dumping raw git commits.
+The goal is to make notes **easy to scan for users** rather than dumping raw git commits.
 
 ### Two levels of notes
 - **Fastlane changelog (`<versionCode>.txt`)**: Short and punchy. Plain text bullets, no markdown headings, 3–5 lines max, focused on what a user will actually notice on their phone.
@@ -134,5 +135,4 @@ Looking back at `v0.2.4`–`v0.3.4`, the main lessons learned:
 
 - **Mixed release commits:** `v0.2.7`–`v0.3.2` stuffed code fixes into the release commit; `v0.3.3`–`v0.3.4` kept it clean. Keep release commits strictly version + changelogs.
 - **Skipped changelogs:** `v0.2.4`–`v0.2.6` (and `versionCode` 11–15) had no Fastlane files. Always add changelogs for all supported locales.
-- **Already cleaned up:** Deleted the stray `develop` tag, removed the duplicate `release: [published, created, edited]` trigger from `.github/workflows/release.yml`, and added `./gradlew testDebugUnitTest` to the release workflow.
-- **Nice to have later:** A separate PR check workflow running `./gradlew testDebugUnitTest`.
+- **Already cleaned up:** Deleted the stray `develop` tag, removed the duplicate `release: [published, created, edited]` trigger from `.github/workflows/release.yml`, added `./gradlew testDebugUnitTest` to the release workflow, and added `.github/workflows/ci.yml` for PR and branch checks.
