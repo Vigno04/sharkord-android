@@ -151,13 +151,15 @@ fun ChatPanel(
         }
     }
 
+    val showChannelBeginning = uiState.hasReachedTop && uiState.messages.isNotEmpty()
+    val headerOffset = if (showChannelBeginning) 1 else 0
+
     // initialize ViewModel
     LaunchedEffect(channelId, targetMessageId, jumpTrigger) {
         if (targetMessageId != null) {
             val index = uiState.messages.indexOfFirst { it.id == targetMessageId }
             if (index != -1) {
                 // the message is already loaded. Scroll to it directly
-                val headerOffset = if (uiState.isLoadingOlder || (uiState.hasReachedTop && uiState.messages.isNotEmpty())) 1 else 0
                 val viewportHeight = listState.layoutInfo.viewportSize.height
                 // offset by roughly a third of the viewport height to position the target message
                 // towards the center rather than stuck at the top/bottom edge
@@ -176,7 +178,6 @@ fun ChatPanel(
         if (jumpTarget != null && uiState.messages.isNotEmpty()) {
             val index = uiState.messages.indexOfFirst { it.id == jumpTarget }
             if (index != -1) {
-                val headerOffset = if (uiState.isLoadingOlder || (uiState.hasReachedTop && uiState.messages.isNotEmpty())) 1 else 0
                 val viewportHeight = listState.layoutInfo.viewportSize.height
                 // offset by roughly a third of the viewport height to position the target message
                 // towards the center rather than stuck at the top/bottom edge
@@ -200,89 +201,88 @@ fun ChatPanel(
         }
     }
 
-    // auto-scroll to bottom
-    val isAtBottom by remember {
-        derivedStateOf {
-            val layout = listState.layoutInfo
-            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index
-                ?: return@derivedStateOf true
-            lastVisible >= layout.totalItemsCount - 2
+    // The spacer after the last message always fits, even when the message does not.
+    val bottomIndex = headerOffset + uiState.messages.size
+    val isAtBottom = !listState.canScrollForward
+    var followingEnd by remember(listState) { mutableStateOf(false) }
+    var unreadNewCount by remember(listState) { mutableIntStateOf(0) }
+    var previousLastId by remember(listState) { mutableStateOf<Int?>(null) }
+
+    suspend fun scrollToEnd(animate: Boolean) {
+        followingEnd = true
+        try {
+            if (animate) listState.animateScrollToItem(bottomIndex)
+            else listState.scrollToItem(bottomIndex)
+        } finally {
+            followingEnd = false
         }
     }
-
-    var hasInitialLoaded by remember(channelId) { mutableStateOf(false) }
-    var unreadNewCount by remember(channelId) { mutableIntStateOf(0) }
 
     val lastMessage = uiState.messages.lastOrNull()
     val lastMessageId = lastMessage?.id
-    LaunchedEffect(lastMessageId) {
-        if (lastMessageId == null) return@LaunchedEffect
-        
-        // do not auto-scroll to bottom if there is a jump target
-        if (uiState.jumpTargetMessageId != null) return@LaunchedEffect
+    // Freeze the old layout's end state during composition. By the time the effect
+    // runs, a tall new row can already have changed canScrollForward to true.
+    val wasFollowingEnd = remember(listState, lastMessageId) {
+        shouldFollowChatEnd(
+            canScrollForward = listState.canScrollForward,
+            followingEnd = followingEnd,
+            scrollingBack = listState.isScrollInProgress && listState.lastScrolledBackward
+        )
+    }
+    LaunchedEffect(listState, lastMessageId) {
+        val previousId = previousLastId
+        previousLastId = lastMessageId
+        if (lastMessage == null || jumpTarget != null || isJumping) return@LaunchedEffect
 
-        if (!hasInitialLoaded) {
-            if (uiState.messages.isNotEmpty()) {
-                listState.scrollToItem(uiState.messages.size - 1)
-            }
-            hasInitialLoaded = true
-            unreadNewCount = 0
+        if (previousId == null) {
+            scrollToEnd(animate = false)
             return@LaunchedEffect
         }
-        val isOwnMessage = lastMessage?.userId == ownUserId
-        if (isAtBottom || isOwnMessage) {
-            listState.animateScrollToItem(uiState.messages.size - 1)
-            unreadNewCount = 0
+        // Removing the last message also changes its ID, but adds no unread messages.
+        val previousIndex = uiState.messages.indexOfLast { it.id == previousId }
+        if (previousIndex < 0) return@LaunchedEffect
+        if (wasFollowingEnd || lastMessage.userId == ownUserId) {
+            scrollToEnd(animate = true)
         } else {
-            unreadNewCount++
+            unreadNewCount += uiState.messages.lastIndex - previousIndex
         }
     }
 
-    LaunchedEffect(isAtBottom) {
+    LaunchedEffect(listState, isAtBottom) {
         if (isAtBottom) unreadNewCount = 0
     }
 
-    // paginate old messages & retain scroll position
-    val firstVisibleIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
-    
-    var previousMessagesSize by remember(channelId) { mutableIntStateOf(0) }
-    var previousFirstVisibleId by remember(channelId) { mutableStateOf<Int?>(null) }
-    var previousFirstVisibleOffset by remember(channelId) { mutableIntStateOf(0) }
-    var previousFirstVisibleIndex by remember(channelId) { mutableIntStateOf(0) }
+    // A preview can grow over several layouts without changing the last message ID.
+    // Track only idle layouts at the end. Shrinking content already clamps to the end.
+    LaunchedEffect(listState, lastMessageId, isJumping, jumpTarget) {
+        if (lastMessageId == null || isJumping || jumpTarget != null) return@LaunchedEffect
+        fun captureEndLayout(): ChatEndLayout {
+            val layout = listState.layoutInfo
+            return ChatEndLayout(
+                layout.totalItemsCount,
+                layout.viewportSize.width,
+                layout.viewportSize.height,
+                layout.visibleItemsInfo.associate { it.key to it.size }
+            )
+        }
 
-    LaunchedEffect(firstVisibleIndex, listState.firstVisibleItemScrollOffset) {
-        val headerOffset = if (uiState.isLoadingOlder || (uiState.hasReachedTop && uiState.messages.isNotEmpty())) 1 else 0
-        if (uiState.messages.isNotEmpty()) {
-            if (firstVisibleIndex >= headerOffset && firstVisibleIndex - headerOffset < uiState.messages.size) {
-                previousFirstVisibleId = uiState.messages[firstVisibleIndex - headerOffset].id
-                previousFirstVisibleOffset = listState.firstVisibleItemScrollOffset
-                previousFirstVisibleIndex = firstVisibleIndex - headerOffset
-            } else if (firstVisibleIndex < headerOffset) {
-                previousFirstVisibleId = uiState.messages[0].id
-                previousFirstVisibleOffset = listState.firstVisibleItemScrollOffset
-                previousFirstVisibleIndex = 0
+        var endLayout: ChatEndLayout? = null
+        snapshotFlow {
+            if (listState.isScrollInProgress) null else listState.layoutInfo
+        }.collect { layout ->
+            val before = endLayout
+            endLayout = null
+            if (layout == null || listState.isScrollInProgress) return@collect
+            if (before != null && listState.canScrollForward && captureEndLayout().grewSince(before)) {
+                listState.scrollToItem(layout.totalItemsCount - 1)
             }
+            if (!listState.canScrollForward) endLayout = captureEndLayout()
         }
     }
 
-    LaunchedEffect(uiState.messages.size) {
-        val newSize = uiState.messages.size
-        val oldSize = previousMessagesSize
-        previousMessagesSize = newSize
-
-        if (oldSize > 0 && newSize > oldSize) {
-            val prevFirstId = previousFirstVisibleId
-            if (prevFirstId != null) {
-                val newIndex = uiState.messages.indexOfFirst { it.id == prevFirstId }
-                // Only adjust scroll if items were prepended (pushing the old first item down)
-                if (newIndex > previousFirstVisibleIndex) {
-                    val headerOffset = if (uiState.isLoadingOlder || (uiState.hasReachedTop && uiState.messages.isNotEmpty())) 1 else 0
-                    listState.scrollToItem(newIndex + headerOffset, previousFirstVisibleOffset)
-                    previousFirstVisibleIndex = newIndex
-                }
-            }
-        }
-    }
+    // LazyColumn anchors the first visible message by ID when history is prepended.
+    // A second scrollToItem here would cancel an in-flight drag or fling.
+    val firstVisibleIndex by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex } }
 
     LaunchedEffect(firstVisibleIndex) {
         if (firstVisibleIndex <= 5 && !uiState.isLoadingHistory && !uiState.isLoadingOlder && !uiState.hasReachedTop) {
@@ -441,22 +441,7 @@ fun ChatPanel(
                                 },
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
-                            if (uiState.isLoadingOlder) {
-                                item(key = "loading_older") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(12.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        CircularProgressIndicator(
-                                            color = accentColor,
-                                            modifier = Modifier.size(24.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    }
-                                }
-                            } else if (uiState.hasReachedTop && uiState.messages.isNotEmpty()) {
+                            if (showChannelBeginning) {
                                 item(key = "top_reached") {
                                     Text(
                                         text = stringResource(id = R.string.chat_channelBeginningShort, channelName),
@@ -490,7 +475,6 @@ fun ChatPanel(
                                     onReplyClick = { parentId ->
                                         val targetIndex = uiState.messages.indexOfFirst { it.id == parentId }
                                         if (targetIndex != -1) {
-                                            val headerOffset = if (uiState.isLoadingOlder || (uiState.hasReachedTop && uiState.messages.isNotEmpty())) 1 else 0
                                             val viewportHeight = listState.layoutInfo.viewportSize.height
                                             // offset by roughly a third of the viewport height to position the target message
                                             // towards the center rather than stuck at the top/bottom edge
@@ -524,6 +508,20 @@ fun ChatPanel(
                     }
                 }
 
+                // A temporary list item could become the scroll anchor and disappear on load.
+                if (uiState.isLoadingOlder && firstVisibleIndex == 0) {
+                    CircularProgressIndicator(
+                        color = accentColor,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                            .background(bgColor, CircleShape)
+                            .padding(4.dp)
+                            .size(24.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+
                 // new Messages Pill
                 androidx.compose.animation.AnimatedVisibility(
                     visible = unreadNewCount > 0,
@@ -539,9 +537,8 @@ fun ChatPanel(
                             .background(accentColor)
                             .clickable {
                                 coroutineScope.launch {
-                                    listState.animateScrollToItem(uiState.messages.size - 1)
+                                    scrollToEnd(animate = true)
                                 }
-                                unreadNewCount = 0
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -718,7 +715,7 @@ fun ChatPanel(
                 },
                 onType = { text -> viewModel.onType(text) },
                 isAtBottom = isAtBottom && !isJumping,
-                messagesCount = uiState.messages.size,
+                bottomIndex = bottomIndex,
                 listState = listState,
                 bgColor = bgColor,
                 cardColor = cardColor,
