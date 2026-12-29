@@ -1145,4 +1145,24 @@ Make it private in the General tab to manage specific permissions.</string>
     <string name="settings_infoTab">Info</string>
     <string name="settings_appFeaturesGroup">App Features</string>
     <string name="settings_voiceSettingsReenterNotice">Changing call settings will take effect when re-entering a voice channel.</string>
+    <string name="call_incoming">Incoming call</string>
+    <string name="call_incomingVideo">Incoming video call</string>
+    <string name="call_incomingFrom">Incoming call from %1$s</string>
+    <string name="call_incomingVideoFrom">Incoming video call from %1$s</string>
+    <string name="call_calling">Calling %1$s…</string>
+    <string name="call_accept">Accept</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_cancel">Cancel</string>
+    <string name="call_end">End call</string>
+    <string name="call_declined">Call declined</string>
+    <string name="call_cancelled">Call cancelled</string>
+    <string name="call_noAnswer">No answer</string>
+    <string name="call_failedStart">Failed to start call</string>
+    <string name="call_failedAccept">Failed to accept call</string>
+    <string name="call_failedDecline">Failed to decline call</string>
+    <string name="call_failedCancel">Failed to cancel call</string>
+    <string name="call_failedEnd">Failed to end call</string>
+    <string name="call_permissionNeeded">Microphone permission is required for calls</string>
+    <string name="call_startVoice">Start voice call</string>
+    <string name="call_startVideo">Start video call</string>
 </resources>

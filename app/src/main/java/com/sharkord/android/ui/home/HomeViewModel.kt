@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sharkord.android.R
+import com.sharkord.android.data.model.Call
 import com.sharkord.android.data.model.JoinServerData
 import com.sharkord.android.data.network.ConnectionState
 import com.sharkord.android.data.network.ServerEvent
@@ -57,7 +59,11 @@ data class HomeUiState(
     val readStates: Map<Int, Int> = emptyMap(),
     val isViewingVoiceChat: Boolean = false,
     val isChatFullScreen: Boolean = false,
-    val isEmojiPickerOpen: Boolean = false
+    val isEmojiPickerOpen: Boolean = false,
+    // direct message calls
+    val pendingCalls: List<Call> = emptyList(),
+    val activeCall: Call? = null,
+    val pendingCallActionChannelId: Int? = null
 )
 
 // viewModel for the home/server screen
@@ -222,12 +228,15 @@ class HomeViewModel : ViewModel() {
                 }
                 val effectiveServerData = if (effectiveVoiceMap != null) data.copy(voiceMap = effectiveVoiceMap) else data
 
+                val initialPendingCalls = data.calls ?: emptyList()
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         errorMessage = null,
                         reconnectAttempts = 0,
                         serverData = effectiveServerData,
+                        pendingCalls = initialPendingCalls,
                         readStates = initialReadStates,
                         selectedServerChannelId = it.selectedServerChannelId
                             ?: restoredVoiceChannelId
@@ -294,6 +303,30 @@ class HomeViewModel : ViewModel() {
     // mirrors the web client's per-domain action handlers (channels/actions.ts,
     // users/actions.ts, etc.) but expressed as direct state transformations
     private fun applyServerEvent(event: ServerEvent) {
+        when (event) {
+            is ServerEvent.CallRinging -> {
+                handleCallRinging(event.call)
+                return
+            }
+            is ServerEvent.CallAccepted -> {
+                handleCallAccepted(event.channelId, event.userId, event.type)
+                return
+            }
+            is ServerEvent.CallDeclined -> {
+                handleCallDeclined(event.channelId, event.userId)
+                return
+            }
+            is ServerEvent.CallCancelled -> {
+                handleCallCancelled(event.channelId, event.userId, event.reason)
+                return
+            }
+            is ServerEvent.CallEnded -> {
+                handleCallEnded(event.channelId)
+                return
+            }
+            else -> Unit
+        }
+
         _uiState.update { state ->
             val data = state.serverData ?: return@update state
 
@@ -650,6 +683,267 @@ class HomeViewModel : ViewModel() {
                 is ServerEvent.UserVoiceReaction -> state
 
                 else -> state
+            }
+        }
+    }
+
+    // DM calls
+
+    private fun parseDmPartnerId(channelName: String, ownUserId: Int): Int? {
+        val parts = channelName.removePrefix("DM - ").split(":")
+        return parts.firstOrNull { it != ownUserId.toString() }?.toIntOrNull()
+    }
+
+    // reconstructs an active call when no pending ringing call is available locally
+    // (e.g. after a reconnect or a missed subscription event)
+    private fun buildCallFromAccepted(channelId: Int, accepterId: Int, type: String): Call? {
+        val data = _uiState.value.serverData ?: return null
+        val ownId = data.ownUserId
+        return if (accepterId == ownId) {
+            val otherId = data.channels.find { it.id == channelId }
+                ?.let { parseDmPartnerId(it.name, ownId) }
+                ?: return null
+            Call(
+                channelId = channelId,
+                callerId = otherId,
+                calleeId = ownId,
+                type = type,
+                startedAt = System.currentTimeMillis()
+            )
+        } else {
+            Call(
+                channelId = channelId,
+                callerId = ownId,
+                calleeId = accepterId,
+                type = type,
+                startedAt = System.currentTimeMillis()
+            )
+        }
+    }
+
+    private fun handleCallRinging(call: Call) {
+        Log.d(TAG, "[EVENT] calls.onRinging: channelId=${call.channelId}, caller=${call.callerId}, callee=${call.calleeId}, type=${call.type}")
+        _uiState.update { state ->
+            val others = state.pendingCalls.filterNot { it.channelId == call.channelId }
+            state.copy(pendingCalls = others + call)
+        }
+    }
+
+    private fun handleCallAccepted(channelId: Int, accepterId: Int, type: String) {
+        Log.d(TAG, "[EVENT] calls.onAccepted: channelId=$channelId, userId=$accepterId, type=$type")
+        val current = _uiState.value
+        val resolved = current.pendingCalls.find { it.channelId == channelId }
+            ?: current.activeCall?.takeIf { it.channelId == channelId }
+            ?: buildCallFromAccepted(channelId, accepterId, type)
+
+        var didActivate = false
+        _uiState.update { state ->
+            val active = (state.pendingCalls.find { it.channelId == channelId }
+                ?: state.activeCall?.takeIf { it.channelId == channelId }
+                ?: resolved)?.copy(type = type)
+            if (active == null) return@update state
+            didActivate = true
+            state.copy(
+                pendingCalls = state.pendingCalls.filterNot { it.channelId == channelId },
+                activeCall = active,
+                selectedDmChannelId = channelId,
+                isDmsListSelected = true,
+                activePanel = HomePanel.DM_CHAT,
+                isViewingVoiceChat = false,
+                readStates = state.readStates.toMutableMap().apply { put(channelId, 0) }
+            )
+        }
+
+        if (didActivate) {
+            viewModelScope.launch { repository.markChannelAsRead(channelId) }
+        }
+    }
+
+    private fun handleCallDeclined(channelId: Int, userId: Int) {
+        Log.d(TAG, "[EVENT] calls.onDeclined: channelId=$channelId, userId=$userId")
+        val state = _uiState.value
+        val pending = state.pendingCalls.find { it.channelId == channelId }
+        val ownId = state.serverData?.ownUserId
+
+        _uiState.update { current ->
+            current.copy(pendingCalls = current.pendingCalls.filterNot { it.channelId == channelId })
+        }
+
+        if (pending != null && pending.callerId == ownId) {
+            showToast(R.string.call_declined)
+        }
+    }
+
+    private fun handleCallCancelled(channelId: Int, userId: Int, reason: String) {
+        Log.d(TAG, "[EVENT] calls.onCancelled: channelId=$channelId, userId=$userId, reason=$reason")
+        val state = _uiState.value
+        val pending = state.pendingCalls.find { it.channelId == channelId }
+        val ownId = state.serverData?.ownUserId
+
+        _uiState.update { current ->
+            current.copy(pendingCalls = current.pendingCalls.filterNot { it.channelId == channelId })
+        }
+
+        if (pending != null && pending.callerId == ownId && userId != ownId) {
+            when (reason) {
+                "timeout" -> showToast(R.string.call_noAnswer)
+                "disconnected" -> showToast(R.string.call_cancelled)
+            }
+        }
+    }
+
+    private fun handleCallEnded(channelId: Int) {
+        Log.d(TAG, "[EVENT] calls.onEnded: channelId=$channelId")
+        val wasActive = _uiState.value.activeCall?.channelId == channelId
+        _uiState.update { state ->
+            state.copy(
+                pendingCalls = state.pendingCalls.filterNot { it.channelId == channelId },
+                activeCall = if (state.activeCall?.channelId == channelId) null else state.activeCall,
+                isViewingVoiceChat = if (wasActive) false else state.isViewingVoiceChat
+            )
+        }
+    }
+
+    private fun callInput(channelId: Int, type: String? = null): JsonObject =
+        JsonObject().apply {
+            addProperty("channelId", channelId)
+            if (type != null) addProperty("type", type)
+        }
+
+    private fun showToastWithError(resId: Int, error: Throwable? = null) {
+        val ctx = SharkordClient.applicationContext
+        val base = ctx.getString(resId)
+        val errorMessage = error?.message
+        val message = if (errorMessage.isNullOrBlank()) base else "$base: $errorMessage"
+        android.widget.Toast.makeText(ctx, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showToast(resId: Int) = showToastWithError(resId)
+
+    fun startCall(channelId: Int, type: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(pendingCallActionChannelId = channelId) }
+            try {
+                val response = SharkordClient.webSocket.sendMutationAwait(
+                    "calls.start",
+                    callInput(channelId, type)
+                )
+                val call: Call? = Gson().fromJson(response, Call::class.java)
+                if (call != null) {
+                    Log.d(TAG, "[CALL] started channelId=${call.channelId}, type=${call.type}")
+                    _uiState.update { state ->
+                        if (state.pendingCalls.any { it.channelId == call.channelId } ||
+                            state.activeCall?.channelId == call.channelId
+                        ) {
+                            state
+                        } else {
+                            state.copy(pendingCalls = state.pendingCalls + call)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start call", e)
+                showToastWithError(R.string.call_failedStart, e)
+            } finally {
+                _uiState.update { state ->
+                    if (state.pendingCallActionChannelId == channelId) {
+                        state.copy(pendingCallActionChannelId = null)
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun acceptCall(channelId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(pendingCallActionChannelId = channelId) }
+            try {
+                val response = SharkordClient.webSocket.sendMutationAwait(
+                    "calls.accept",
+                    callInput(channelId)
+                )
+                val call: Call? = Gson().fromJson(response, Call::class.java)
+                if (call != null) {
+                    handleCallAccepted(call.channelId, call.calleeId, call.type)
+                } else {
+                    val fallbackType = _uiState.value.pendingCalls
+                        .find { it.channelId == channelId }?.type ?: "voice"
+                    handleCallAccepted(
+                        channelId,
+                        _uiState.value.serverData?.ownUserId ?: -1,
+                        fallbackType
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to accept call", e)
+                showToastWithError(R.string.call_failedAccept, e)
+            } finally {
+                _uiState.update { state ->
+                    if (state.pendingCallActionChannelId == channelId) {
+                        state.copy(pendingCallActionChannelId = null)
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun declineCall(channelId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(pendingCallActionChannelId = channelId) }
+            try {
+                SharkordClient.webSocket.sendMutationAwait("calls.decline", callInput(channelId))
+                _uiState.update { state ->
+                    state.copy(pendingCalls = state.pendingCalls.filterNot { it.channelId == channelId })
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to decline call", e)
+                showToastWithError(R.string.call_failedDecline, e)
+            } finally {
+                _uiState.update { state ->
+                    if (state.pendingCallActionChannelId == channelId) {
+                        state.copy(pendingCallActionChannelId = null)
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun cancelCall(channelId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(pendingCallActionChannelId = channelId) }
+            try {
+                SharkordClient.webSocket.sendMutationAwait("calls.cancel", callInput(channelId))
+                _uiState.update { state ->
+                    state.copy(pendingCalls = state.pendingCalls.filterNot { it.channelId == channelId })
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to cancel call", e)
+                showToastWithError(R.string.call_failedCancel, e)
+            } finally {
+                _uiState.update { state ->
+                    if (state.pendingCallActionChannelId == channelId) {
+                        state.copy(pendingCallActionChannelId = null)
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun endCall(channelId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(pendingCallActionChannelId = channelId) }
+            try {
+                SharkordClient.webSocket.sendMutationAwait("calls.end", callInput(channelId))
+                handleCallEnded(channelId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to end call", e)
+                showToastWithError(R.string.call_failedEnd, e)
+            } finally {
+                _uiState.update { state ->
+                    if (state.pendingCallActionChannelId == channelId) {
+                        state.copy(pendingCallActionChannelId = null)
+                    } else state
+                }
             }
         }
     }

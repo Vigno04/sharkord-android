@@ -525,6 +525,13 @@ class WebSocketManager(
         subscribe("voice.onMoved")
         subscribe("voice.onReaction")
 
+        // calls (direct message voice/video calls)
+        subscribe("calls.onRinging")
+        subscribe("calls.onAccepted")
+        subscribe("calls.onDeclined")
+        subscribe("calls.onCancelled")
+        subscribe("calls.onEnded")
+
         // server Settings
         subscribe("others.onServerSettingsUpdate")
 

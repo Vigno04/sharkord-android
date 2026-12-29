@@ -8,7 +8,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -22,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import com.sharkord.android.R
 import com.sharkord.android.data.model.User
 import com.sharkord.android.data.network.SharkordClient
 import com.sharkord.android.ui.components.rememberAsyncImagePainter
@@ -37,6 +41,8 @@ fun ChatTopBar(
     isTablet: Boolean = false,
     isChatFullScreen: Boolean = false,
     onToggleFullScreen: (() -> Unit)? = null,
+    onStartVoiceCall: (() -> Unit)? = null,
+    onStartVideoCall: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val headerColor = SharkordTheme.colors.bgColor
@@ -141,6 +147,40 @@ fun ChatTopBar(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            if (isDm && onStartVoiceCall != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onStartVoiceCall)
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = stringResource(id = R.string.call_startVoice),
+                        tint = textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            if (isDm && onStartVideoCall != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onStartVideoCall)
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Videocam,
+                        contentDescription = stringResource(id = R.string.call_startVideo),
+                        tint = textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
             Box(
