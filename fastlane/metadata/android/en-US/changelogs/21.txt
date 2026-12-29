@@ -1,0 +1,3 @@
+- Stabilized chat scrolling when new messages arrive, older history loads, or link previews expand (thanks @jinz9jinz8).
+- Kept the soft keyboard hidden by default without clearing message input focus.
+- Fixed unread message counting when the previous last message is deleted in the same update as a new arrival.

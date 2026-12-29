@@ -1,0 +1,3 @@
+- Yeni mesajlar geldiğinde, eski geçmiş yüklendiğinde veya bağlantı önizlemeleri genişlediğinde sohbet kaydırma davranışı kararlı hale getirildi (teşekkürler @jinz9jinz8).
+- Mesaj giriş odağını temizlemeden klavyenin varsayılan olarak gizli kalması sağlandı.
+- Son mesaj yeni bir mesajla aynı güncellemede silindiğinde okunmamış mesaj sayımı düzeltildi.
