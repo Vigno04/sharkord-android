@@ -131,8 +131,4 @@ For test builds before a real release, trigger **Prerelease Build** (`.github/wo
 ---
 
 ## Notes From Past Releases
-Looking back at `v0.2.4`–`v0.3.4`, the main lessons learned:
-
-- **Mixed release commits:** `v0.2.7`–`v0.3.2` stuffed code fixes into the release commit; `v0.3.3`–`v0.3.4` kept it clean. Keep release commits strictly version + changelogs.
-- **Skipped changelogs:** `v0.2.4`–`v0.2.6` (and `versionCode` 11–15) had no Fastlane files. Always add changelogs for all supported locales.
-- **Already cleaned up:** Deleted the stray `develop` tag, removed the duplicate `release: [published, created, edited]` trigger from `.github/workflows/release.yml`, added `./gradlew testDebugUnitTest` to the release workflow, and added `.github/workflows/ci.yml` for PR and branch checks.
+This standard is applied (or at least attempted) from `v0.3.4` forward, so use those releases as a reference if needed.
