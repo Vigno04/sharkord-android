@@ -780,6 +780,12 @@ fun ChatPanel(
                     viewModel.toggleReaction(reactingToMessageId!!, reactionChar)
                     com.sharkord.android.ui.home.components.chat.RecentEmojiPrefs.recordRecentReaction(context, reactionChar)
                     reactingToMessageId = null
+                },
+                customEmojis = customEmojis,
+                onCustomEmojiSelected = { customEmoji ->
+                    viewModel.toggleReaction(reactingToMessageId!!, customEmoji.name)
+                    com.sharkord.android.ui.home.components.chat.RecentEmojiPrefs.recordRecentReaction(context, customEmoji.name)
+                    reactingToMessageId = null
                 }
             )
         }

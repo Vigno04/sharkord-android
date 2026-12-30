@@ -30,7 +30,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -39,8 +41,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +80,8 @@ fun EmojiPicker(
     colors: EmojiPickerColors = EmojiPickerDefaults.emojiPickerColors(),
     onClose: () -> Unit,
     onEmojiSelected: (emoji: Emoji) -> Unit,
+    customEmojis: List<com.sharkord.android.data.model.Emoji> = emptyList(),
+    onCustomEmojiSelected: ((emoji: com.sharkord.android.data.model.Emoji) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState()
     val gridState = rememberLazyGridState()
@@ -85,6 +92,8 @@ fun EmojiPicker(
     val viewModel: EmojiPickerViewModel = RepositoryModule.provideEmojiPickerViewModel(
         context = context
     )
+    var selectedTab by remember { mutableStateOf("standard") }
+    val showCustomTab = customEmojis.isNotEmpty() && onCustomEmojiSelected != null
 
     LaunchedEffect(open) {
         if (!open) {
@@ -95,6 +104,7 @@ fun EmojiPicker(
 
             // scroll at beginning
             gridState.scrollToItem(0)
+            selectedTab = "standard"
         }
     }
 
@@ -108,22 +118,85 @@ fun EmojiPicker(
                 .testTag(TestTags.EMOJI_PICKER),
             containerColor = colors.backgroundColor
         ) {
-            EmojiPickerContent(
-                state = viewModel.state.collectAsState().value,
-                gridState = gridState,
-                colors = colors,
-                onCategoryTabClick = { categoryTitleIndex ->
-                    coroutineScope.launch {
-                        // animate scroll to the 10th item
-                        gridState.animateScrollToItem(
-                            index = categoryTitleIndex
+            if (showCustomTab) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    PrimaryTabRow(
+                        selectedTabIndex = if (selectedTab == "standard") 0 else 1,
+                        containerColor = colors.backgroundColor,
+                        contentColor = colors.textColor
+                    ) {
+                        Tab(
+                            selected = selectedTab == "standard",
+                            onClick = { selectedTab = "standard" },
+                            text = {
+                                Text(
+                                    text = stringResource(id = R.string.common_emojiTab),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        )
+                        Tab(
+                            selected = selectedTab == "custom",
+                            onClick = { selectedTab = "custom" },
+                            text = {
+                                Text(
+                                    text = stringResource(id = R.string.common_customTab),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
                         )
                     }
-                },
-                onSearchTextChange = viewModel::onSearchTextChanged,
-                onEmojiSelected = onEmojiSelected,
-                onAddToRecent = viewModel::onAddToRecent
-            )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        if (selectedTab == "standard") {
+                            EmojiPickerContent(
+                                state = viewModel.state.collectAsState().value,
+                                gridState = gridState,
+                                colors = colors,
+                                onCategoryTabClick = { categoryTitleIndex ->
+                                    coroutineScope.launch {
+                                        gridState.animateScrollToItem(
+                                            index = categoryTitleIndex
+                                        )
+                                    }
+                                },
+                                onSearchTextChange = viewModel::onSearchTextChanged,
+                                onEmojiSelected = onEmojiSelected,
+                                onAddToRecent = viewModel::onAddToRecent
+                            )
+                        } else {
+                            com.sharkord.android.ui.home.components.CustomEmojiPickerContent(
+                                customEmojis = customEmojis,
+                                colors = colors,
+                                onEmojiSelected = onCustomEmojiSelected
+                            )
+                        }
+                    }
+                }
+            } else {
+                EmojiPickerContent(
+                    state = viewModel.state.collectAsState().value,
+                    gridState = gridState,
+                    colors = colors,
+                    onCategoryTabClick = { categoryTitleIndex ->
+                        coroutineScope.launch {
+                            // animate scroll to the 10th item
+                            gridState.animateScrollToItem(
+                                index = categoryTitleIndex
+                            )
+                        }
+                    },
+                    onSearchTextChange = viewModel::onSearchTextChanged,
+                    onEmojiSelected = onEmojiSelected,
+                    onAddToRecent = viewModel::onAddToRecent
+                )
+            }
         }
     }
 }

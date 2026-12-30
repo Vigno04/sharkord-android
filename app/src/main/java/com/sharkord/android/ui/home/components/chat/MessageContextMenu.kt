@@ -3,6 +3,7 @@ package com.sharkord.android.ui.home.components.chat
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,7 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Add
@@ -120,29 +121,101 @@ fun MessageContextMenu(
                 )
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val recentReactions = remember { RecentEmojiPrefs.getRecentReactions(context) }
+                val customEmojisByName = remember(customEmojis) {
+                    customEmojis.associateBy { it.name }
+                }
+                val ownReactionKeys = remember(message.reactions, ownUserId) {
+                    message.reactions
+                        .filter { it.userId == ownUserId }
+                        .flatMap { reaction ->
+                            buildList {
+                                reaction.emoji?.let {
+                                    add(it)
+                                    add(com.sharkord.android.ui.home.components.EmojiMapper.map(it))
+                                }
+                                reaction.file?.name?.let { add(it) }
+                            }
+                        }
+                        .toSet()
+                }
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    recentReactions.forEach { shortcode ->
-                        val char = com.sharkord.android.ui.home.components.EmojiMapper.map(shortcode)
-                        Text(
-                            text = char,
-                            fontSize = 28.sp,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    onReactionClick(shortcode)
-                                    RecentEmojiPrefs.recordRecentReaction(context, shortcode)
-                                    onClose()
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        recentReactions.forEach { reactionKey ->
+                            val customEmoji = customEmojisByName[reactionKey]
+                            val isActive = reactionKey in ownReactionKeys ||
+                                (customEmoji == null && com.sharkord.android.ui.home.components.EmojiMapper.map(reactionKey) in ownReactionKeys)
+                            val itemBg = if (isActive) {
+                                SharkordTheme.colors.accentColor.copy(alpha = 0.2f)
+                            } else {
+                                Color.Transparent
+                            }
+                            val itemBorder = if (isActive) {
+                                SharkordTheme.colors.accentColor.copy(alpha = 0.85f)
+                            } else {
+                                Color.Transparent
+                            }
+
+                            if (customEmoji != null) {
+                                val customUrl = SharkordClient.getFileUrl(customEmoji.file)
+                                val customPainter = rememberAsyncImagePainter(customUrl)
+                                if (customPainter != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(itemBg)
+                                            .border(1.5.dp, itemBorder, CircleShape)
+                                            .clickable {
+                                                RecentEmojiPrefs.recordRecentCustomEmoji(context, customEmoji.name)
+                                                RecentEmojiPrefs.recordRecentReaction(context, customEmoji.name)
+                                                onReactionClick(customEmoji.name)
+                                                onClose()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = customPainter,
+                                            contentDescription = customEmoji.name,
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                        )
+                                    }
                                 }
-                                .padding(8.dp)
-                        )
+                            } else {
+                                val char = com.sharkord.android.ui.home.components.EmojiMapper.map(reactionKey)
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(itemBg)
+                                        .border(1.5.dp, itemBorder, CircleShape)
+                                        .clickable {
+                                            onReactionClick(reactionKey)
+                                            RecentEmojiPrefs.recordRecentReaction(context, reactionKey)
+                                            onClose()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = char,
+                                        fontSize = 24.sp
+                                    )
+                                }
+                            }
+                        }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -158,42 +231,6 @@ fun MessageContextMenu(
                             contentDescription = "Add Reaction",
                             tint = textPrimary
                         )
-                    }
-                }
-
-                // custom Emojis Grid
-                if (customEmojis.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(id = R.string.common_customTab),
-                        color = textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        customEmojis.forEach { emoji ->
-                            val customUrl = SharkordClient.getFileUrl(emoji.file)
-                            val customPainter = rememberAsyncImagePainter(customUrl)
-                            if (customPainter != null) {
-                                Image(
-                                    painter = customPainter,
-                                    contentDescription = emoji.name,
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable {
-                                            RecentEmojiPrefs.recordRecentCustomEmoji(context, emoji.name)
-                                            onReactionClick(emoji.name)
-                                            onClose()
-                                        }
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -214,7 +251,7 @@ fun MessageContextMenu(
                             onClose()
                         }
                     ) {
-                        Icon(Icons.Default.Reply, contentDescription = "Reply", tint = textPrimary)
+                        Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = "Reply", tint = textPrimary)
                     }
 
                     // pin
