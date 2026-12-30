@@ -128,11 +128,16 @@ internal fun MoreActionsDialog(
 ) {
     if (moreActions == null) return
 
-    val preview = remember(message.content) {
-        MessageHtmlUtils.toPlainPreview(message.content)
-    }.ifBlank {
-        val count = message.files.size
-        pluralStringResource(R.plurals.chat_emptyMessageWithAttachments, count, count)
+    val resources = LocalResources.current
+    val preview = remember(message, LocalConfiguration.current) {
+        MessageHtmlUtils.toPlainPreview(message.content).ifBlank {
+            val count = message.files.size
+            resources.getQuantityString(
+                R.plurals.chat_emptyMessageWithAttachments,
+                count,
+                count
+            )
+        }
     }
     val dividerColor = SharkordTheme.colors.foregroundText.copy(alpha = 0.12f)
     Dialog(onDismissRequest = onDismissRequest) {
