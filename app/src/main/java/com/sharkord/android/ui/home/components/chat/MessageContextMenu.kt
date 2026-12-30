@@ -2,6 +2,7 @@ package com.sharkord.android.ui.home.components.chat
 
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Download
@@ -21,14 +23,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sharkord.android.R
@@ -65,6 +73,17 @@ fun MessageContextMenu(
     val textSecondary = SharkordTheme.colors.primaryText.copy(alpha = 0.5f)
 
     var showDeleteConfirm by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showMoreActions by remember(message.id) { mutableStateOf(false) }
+    val moreActions = rememberMoreActions(message)
+
+    if (showMoreActions) {
+        MoreActionsDialog(
+            message = message,
+            moreActions = moreActions,
+            dismiss = onClose,
+            onDismissRequest = { showMoreActions = false }
+        )
+    }
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -237,9 +256,12 @@ fun MessageContextMenu(
                 HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 12.dp))
 
                 // Message Actions
+                val actionScrollState = rememberScrollState()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .actionBarScrollIndicator(actionScrollState, textPrimary)
+                        .horizontalScroll(actionScrollState)
                         .padding(vertical = 4.dp, horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
@@ -307,8 +329,53 @@ fun MessageContextMenu(
                             Icon(Icons.Default.Share, contentDescription = "Share", tint = textPrimary)
                         }
                     }
+
+                    if (moreActions != null) {
+                        IconButton(onClick = { showMoreActions = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.common_moreActions),
+                                tint = textPrimary
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * Keeps a scrollbar visible in the action bar's bottom padding while the icons overflow.
+ * Apply before [horizontalScroll] so the track stays fixed to the viewport.
+ *
+ * Foundation exposes `ScrollIndicatorState`, but Material 3 1.4.0 lacks a scrollbar.
+ * After upgrading to Material 3 1.5.0 or later, replace this with
+ * `Modifier.nonInteractiveScrollbar` using `Orientation.Horizontal` and `isFadeEnabled = false`.
+ */
+private fun Modifier.actionBarScrollIndicator(
+    state: ScrollState,
+    color: Color,
+) = drawBehind {
+    val maxScroll = state.maxValue
+    if (maxScroll == 0 || state.viewportSize == 0) return@drawBehind
+
+    val scale = size.width / (state.viewportSize.toFloat() + maxScroll)
+    val offset =
+        if (layoutDirection == LayoutDirection.Rtl) maxScroll - state.value else state.value
+    val height = 3.dp.toPx()
+    val top = size.height - height
+    val radius = CornerRadius(height / 2)
+    drawRoundRect(
+        color = color.copy(alpha = 0.12f),
+        topLeft = Offset(0f, top),
+        size = Size(size.width, height),
+        cornerRadius = radius
+    )
+    drawRoundRect(
+        color = color.copy(alpha = 0.5f),
+        topLeft = Offset(offset * scale, top),
+        size = Size(state.viewportSize * scale, height),
+        cornerRadius = radius
+    )
 }

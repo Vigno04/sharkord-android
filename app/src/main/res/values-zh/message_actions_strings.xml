@@ -1,0 +1,8 @@
+<resources>
+    <string name="common_moreActions">更多操作</string>
+    <string name="common_copyMessage">复制消息</string>
+    <string name="common_failedCopyMessage">复制消息失败</string>
+    <plurals name="chat_emptyMessageWithAttachments">
+        <item quantity="other">空消息（%1$d 个附件）</item>
+    </plurals>
+</resources>

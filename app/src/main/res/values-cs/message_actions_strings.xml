@@ -1,0 +1,11 @@
+<resources>
+    <string name="common_moreActions">Další akce</string>
+    <string name="common_copyMessage">Kopírovat zprávu</string>
+    <string name="common_failedCopyMessage">Zprávu se nepodařilo zkopírovat</string>
+    <plurals name="chat_emptyMessageWithAttachments">
+        <item quantity="one">Prázdná zpráva (%1$d příloha)</item>
+        <item quantity="few">Prázdná zpráva (%1$d přílohy)</item>
+        <item quantity="many">Prázdná zpráva (%1$d přílohy)</item>
+        <item quantity="other">Prázdná zpráva (%1$d příloh)</item>
+    </plurals>
+</resources>

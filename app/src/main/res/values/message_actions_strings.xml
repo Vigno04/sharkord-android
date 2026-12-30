@@ -1,0 +1,9 @@
+<resources>
+    <string name="common_moreActions">More actions</string>
+    <string name="common_copyMessage">Copy message</string>
+    <string name="common_failedCopyMessage">Failed to copy message</string>
+    <plurals name="chat_emptyMessageWithAttachments">
+        <item quantity="one">Empty message (%1$d attachment)</item>
+        <item quantity="other">Empty message (%1$d attachments)</item>
+    </plurals>
+</resources>
