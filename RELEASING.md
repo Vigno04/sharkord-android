@@ -38,7 +38,7 @@ Add `<versionCode>.txt` under `fastlane/metadata/android/<locale>/changelogs/` f
 - `zh-CN` (Chinese)
 
 Keep these short (3–5 bullets). F-Droid displays them straight on the app page. See [Writing Release Info](#writing-release-info) below.
-Chengelogs can be translates using ai or traditional method since they are less important, try and keep normal translations checked by humans.
+Changelogs can be translated using AI or traditional methods since they are less important; try to keep normal translations checked by humans.
 
 ### 4. Make a dedicated release commit
 Don't mix code fixes into the release commit. Stage only the version bump and changelog files:

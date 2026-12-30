@@ -14,7 +14,7 @@
     <img src="https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin ve Jetpack Compose ile geliştirildi" />
   </p>
 
-  <p><a href="README.md">English</a> • <a href="README.tr.md">Türkçe</a></p>
+  <p><a href="README.md">English</a> • <a href="README.it.md">Italiano</a> • <a href="README.tr.md">Türkçe</a></p>
 </div>
 
 ---
