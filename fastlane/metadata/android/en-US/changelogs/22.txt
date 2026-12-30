@@ -1,0 +1,3 @@
+- Merged standard and custom reactions into a single scrollable bar with a pinned "+" button, fixing the missing message action bar on shorter screens (thanks @ACGaming).
+- Added a Custom emoji tab to the message reaction picker and highlighted reactions you've already added.
+- Added Turkish and Italian README translations with a language switcher (thanks @ysft44372).

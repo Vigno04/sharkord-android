@@ -1,0 +1,3 @@
+- Se combinaron las reacciones estándar y personalizadas en una sola barra desplazable con el botón "+" fijo, solucionando la desaparición de la barra de acciones en pantallas más pequeñas (gracias @ACGaming).
+- Se añadió una pestaña de emojis personalizados al selector de reacciones y se resaltan las reacciones que ya has añadido.
+- Se añadieron traducciones del README en turco e italiano con selector de idioma (gracias @ysft44372).

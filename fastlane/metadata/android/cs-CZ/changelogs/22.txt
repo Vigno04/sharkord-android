@@ -1,0 +1,3 @@
+- Sloučeny standardní a vlastní reakce do jednoho posuvného řádku s připnutým tlačítkem "+", což opravuje mizení lišty akcí na menších obrazovkách (díky @ACGaming).
+- Přidána záložka vlastních emoji do výběru reakcí a zvýraznění reakcí, které jste již přidali.
+- Přidány překlady README do turečtiny a italštiny s přepínačem jazyků (díky @ysft44372).

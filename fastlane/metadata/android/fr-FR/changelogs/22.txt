@@ -1,0 +1,3 @@
+- Fusion des réactions standard et personnalisées dans une seule barre défilante avec bouton "+" fixe, corrigeant la disparition de la barre d'actions sur les petits écrans (merci @ACGaming).
+- Ajout d'un onglet d'émojis personnalisés au sélecteur de réactions et mise en évidence des réactions déjà ajoutées.
+- Ajout des traductions turque et italienne du README avec un sélecteur de langue (merci @ysft44372).

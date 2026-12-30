@@ -1,0 +1,3 @@
+- Standart ve özel tepkiler sabit "+" düğmeli tek bir kaydırılabilir çubukta birleştirildi; daha kısa ekranlarda mesaj işlem çubuğunun kaybolma sorunu düzeltildi (teşekkürler @ACGaming).
+- Tepki seçiciye özel emoji sekmesi eklendi ve zaten eklediğiniz tepkiler vurgulandı.
+- Dil değiştirici ile Türkçe ve İtalyanca README çevirileri eklendi (teşekkürler @ysft44372).

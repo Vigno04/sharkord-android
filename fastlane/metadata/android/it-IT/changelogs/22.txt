@@ -1,0 +1,3 @@
+- Unite le reazioni standard e personalizzate in un'unica barra scorrevole con pulsante "+" fisso, risolvendo la scomparsa della barra azioni sugli schermi più bassi (grazie @ACGaming).
+- Aggiunta la scheda delle emoji personalizzate nel selettore delle reazioni ed evidenziate le reazioni già aggiunte.
+- Aggiunte le traduzioni in turco e italiano del README con selettore lingua (grazie @ysft44372).
