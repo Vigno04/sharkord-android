@@ -31,6 +31,7 @@
     <string name="chat_shareFile">%1$s を共有</string>
     <string name="chat_slideToCancel">⬅ スライドしてキャンセル</string>
     <string name="chat_someoneTyping">誰か</string>
+    <string name="chat_repeatOne">この動画を繰り返し再生</string>
     <string name="chat_unsupportedMediaType">このメディア形式には対応していません</string>
     <string name="chat_uploading">アップロード中…</string>
     <string name="chat_userIsTyping">%1$s が入力中</string>

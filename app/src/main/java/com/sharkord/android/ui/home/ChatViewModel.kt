@@ -59,7 +59,7 @@ data class ChatUiState(
     // expose the current user's ID reactively from the server connection state
     val ownUserId: Int = -1,
     // the media file currently being viewed in full-screen lightbox
-    val viewingMediaFile: com.sharkord.android.data.model.FileInfo? = null,
+    val viewingMedia: ViewerAttachment? = null,
     // ID of the message to jump to. Handled and cleared by ChatPanel
     val jumpTargetMessageId: Int? = null
 ) {
@@ -569,8 +569,13 @@ class ChatViewModel : ViewModel() {
 
     // media Lightbox & Download
 
-    fun setViewingMediaFile(file: com.sharkord.android.data.model.FileInfo?) {
-        _uiState.update { it.copy(viewingMediaFile = file) }
+    /**
+     * Updates the selected attachment without scrolling the chat.
+     *
+     * @param attachment Post and file to display, or null to remove the viewer after dismissal.
+     */
+    fun setViewingMedia(attachment: ViewerAttachment?) {
+        _uiState.update { it.copy(viewingMedia = attachment) }
     }
 
     fun downloadFile(context: android.content.Context, file: com.sharkord.android.data.model.FileInfo) {

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
@@ -47,6 +47,7 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.sharkord.android.data.network.SharkordClient.initialize(applicationContext)
@@ -146,7 +147,8 @@ class MainActivity : FragmentActivity() {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
-                        contentWindowInsets = WindowInsets.systemBars
+                        // A viewer can hide navigation without resizing the chat behind it.
+                        contentWindowInsets = WindowInsets.systemBarsIgnoringVisibility
                     ) { innerPadding ->
                         AppNavigation(
                             modifier = Modifier

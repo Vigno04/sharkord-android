@@ -57,7 +57,7 @@ import com.sharkord.android.ui.home.components.*
 import com.sharkord.android.ui.theme.SharkordTheme
 import kotlinx.coroutines.launch
 
-/** Tolerance in px used to detect when the voice panel is fully covering the chat pane. */
+/** Tolerance in pixels for detecting full-width chat in a voice channel. */
 private const val VOICE_FULLSCREEN_THRESHOLD_PX = 10f
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
@@ -176,12 +176,16 @@ fun HomeScreen(
                     }
                 }
 
-                LaunchedEffect(uiState.isViewingVoiceChat) {
-                    if (uiState.isViewingVoiceChat) {
-                        voiceSwipeOffset.animateTo(-screenWidthPx)
-                    } else {
-                        voiceSwipeOffset.animateTo(0f)
-                    }
+                /**
+                 * Only a completed animation changes which panel handles Back and system bars.
+                 * Both split and full-width chat are visible, so the flag alone cannot choose
+                 * the animation target when reopening the chat.
+                 *
+                 * @param target Voice panel offset in pixels. Zero covers the entire chat.
+                 */
+                suspend fun animateVoiceChatTo(target: Float) {
+                    voiceSwipeOffset.animateTo(target)
+                    viewModel.setViewingVoiceChat(target < 0f)
                 }
 
                 // handle screen orientation/width changes
@@ -216,7 +220,7 @@ fun HomeScreen(
 
                 // close voice chat when pressing back button
                 BackHandler(enabled = uiState.isViewingVoiceChat) {
-                    viewModel.setViewingVoiceChat(false)
+                    coroutineScope.launch { animateVoiceChatTo(0f) }
                 }
 
                 // go back to server list when pressing back button in chat
@@ -258,7 +262,7 @@ fun HomeScreen(
                     }
                     
                     var targetIndex = if (isTablet) {
-                        if (offset.value > splitOffset) {
+                        if (offset.value > splitOffset || (offset.value == splitOffset && totalDrag > 0f)) {
                             // Segment A: Dragging between 0 and splitOffset
                             val segmentAnchors = listOf(0f, splitOffset)
                             val closestSegmentOffset = segmentAnchors.minByOrNull { kotlin.math.abs(it - offset.value) } ?: 0f
@@ -417,9 +421,36 @@ fun HomeScreen(
                             } else 0.dp
 
                             Box(modifier = Modifier.fillMaxSize()) {
+                                /**
+                                 * Settle a swipe from the voice panel, chat or video viewer.
+                                 * A video swipe reports its direction without moving the panel
+                                 * first, so at the split position either direction is possible.
+                                 *
+                                 * @param totalDrag Horizontal displacement in pixels, positive to the right.
+                                 */
+                                fun finishVoiceChatSwipe(totalDrag: Float) {
+                                    coroutineScope.launch {
+                                        val offset = voiceSwipeOffset.value
+                                        val voiceSide = offset > voiceSplitOffset ||
+                                            (offset == voiceSplitOffset && totalDrag > 0f)
+                                        val left = if (isTablet && voiceSide) voiceSplitOffset else -screenWidthPx
+                                        val right = if (isTablet && !voiceSide) voiceSplitOffset else 0f
+                                        val target = when {
+                                            totalDrag < -20f -> left
+                                            totalDrag > 20f -> right
+                                            offset < (left + right) / 2f -> left
+                                            else -> right
+                                        }
+                                        animateVoiceChatTo(target)
+                                    }
+                                }
+
                                 // chat Panel (underneath)
                                 ChatPanel(
                                     channelId = activeChannelId,
+                                    onVideoPanelSwipe = ::finishVoiceChatSwipe,
+                                    coveredLeft = (screenWidthPx + vActiveOffset - with(density) { voiceChatOffsetDp.toPx() })
+                                        .coerceAtLeast(0f).toInt(),
                                     targetMessageId = uiState.selectedMessageId,
                                     jumpTrigger = uiState.jumpTrigger,
                                     channelName = displayName,
@@ -435,61 +466,32 @@ fun HomeScreen(
                                     onToggleFullScreen = {
                                         coroutineScope.launch {
                                             if (voiceSwipeOffset.value <= -screenWidthPx + VOICE_FULLSCREEN_THRESHOLD_PX) {
-                                                voiceSwipeOffset.animateTo(voiceSplitOffset)
+                                                animateVoiceChatTo(voiceSplitOffset)
                                             } else {
-                                                voiceSwipeOffset.animateTo(-screenWidthPx)
+                                                animateVoiceChatTo(-screenWidthPx)
                                             }
                                         }
                                     },
                                     onBackClick = {
-                                        viewModel.setViewingVoiceChat(false)
-                                        coroutineScope.launch {
-                                            voiceSwipeOffset.animateTo(0f)
-                                        }
+                                        coroutineScope.launch { animateVoiceChatTo(0f) }
                                     },
                                     onUserClick = { userId -> viewModel.showProfileSheet(userId) },
                                     onChannelClick = { chId -> viewModel.selectChannel(chId) },
                                     modifier = Modifier
                                         .then(if (isTablet) Modifier.offset(x = voiceChatOffsetDp).width(voiceChatWidthDp).fillMaxHeight() else Modifier.fillMaxSize())
-                                        .pointerInput(uiState.activePanel) {
+                                        .pointerInput(uiState.activePanel, screenWidthPx, isTablet) {
                                             if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
                                                 var totalDrag = 0f
                                                 detectHorizontalDragGestures(
                                                     onDragEnd = {
-                                                        coroutineScope.launch {
-                                                            if (isTablet) {
-                                                                var targetIndex = 0
-                                                                if (voiceSwipeOffset.value > voiceSplitOffset) {
-                                                                    targetIndex = if (totalDrag < -20) 1 else if (totalDrag > 20) 0 else if (voiceSwipeOffset.value < voiceSplitOffset / 2) 1 else 0
-                                                                } else {
-                                                                    targetIndex = if (totalDrag < -20) 2 else if (totalDrag > 20) 1 else if (voiceSwipeOffset.value < (voiceSplitOffset - screenWidthPx) / 2) 2 else 1
-                                                                }
-
-                                                                when (targetIndex) {
-                                                                    0 -> voiceSwipeOffset.animateTo(0f)
-                                                                    1 -> voiceSwipeOffset.animateTo(voiceSplitOffset)
-                                                                    2 -> voiceSwipeOffset.animateTo(-screenWidthPx)
-                                                                }
-                                                            } else {
-                                                                val target = if (totalDrag < -20) -screenWidthPx else if (totalDrag > 20) 0f else if (voiceSwipeOffset.value < -screenWidthPx / 2) -screenWidthPx else 0f
-                                                                voiceSwipeOffset.animateTo(target)
-                                                                if (target == 0f) viewModel.setViewingVoiceChat(false)
-                                                            }
-                                                        }
+                                                        finishVoiceChatSwipe(totalDrag)
                                                         totalDrag = 0f
                                                     },
                                                     onDragCancel = {
                                                         totalDrag = 0f
                                                         coroutineScope.launch {
-                                                            if (isTablet) {
-                                                                if (voiceSwipeOffset.value > voiceSplitOffset) {
-                                                                    voiceSwipeOffset.animateTo(0f)
-                                                                } else {
-                                                                    voiceSwipeOffset.animateTo(-screenWidthPx)
-                                                                }
-                                                            } else {
-                                                                voiceSwipeOffset.animateTo(-screenWidthPx)
-                                                            }
+                                                            val coverChat = isTablet && voiceSwipeOffset.value > voiceSplitOffset
+                                                            animateVoiceChatTo(if (coverChat) 0f else -screenWidthPx)
                                                         }
                                                     },
                                                     onHorizontalDrag = { change, dragAmount ->
@@ -583,16 +585,9 @@ fun HomeScreen(
                                             voiceViewModel.sendVoiceReaction(emoji)
                                         },
                                         onOpenChatClick = {
-                                            if (voiceSwipeOffset.value < 0f) {
-                                                coroutineScope.launch {
-                                                    voiceSwipeOffset.animateTo(0f)
-                                                    viewModel.setViewingVoiceChat(false)
-                                                }
-                                            } else {
-                                                viewModel.setViewingVoiceChat(true)
-                                                coroutineScope.launch {
-                                                    voiceSwipeOffset.animateTo(if (isTablet) voiceSplitOffset else -screenWidthPx)
-                                                }
+                                            coroutineScope.launch {
+                                                val openOffset = if (isTablet) voiceSplitOffset else -screenWidthPx
+                                                animateVoiceChatTo(if (voiceSwipeOffset.value < 0f) 0f else openOffset)
                                             }
                                         },
                                         onBackClick = {
@@ -600,6 +595,7 @@ fun HomeScreen(
                                                 serverSwipeOffset.animateTo(0f)
                                                 dmsSwipeOffset.animateTo(0f)
                                                 voiceSwipeOffset.snapTo(0f)
+                                                viewModel.setViewingVoiceChat(false)
                                                 viewModel.setPanel(if (isDmSelected) HomePanel.DMS_LIST else HomePanel.SERVER_LIST)
                                                 if (isTablet) viewModel.setChatFullScreen(false)
                                             }
@@ -631,60 +627,37 @@ fun HomeScreen(
                                                     strokeWidth = strokeWidth
                                                 )
                                             }
-                                            .pointerInput(uiState.activePanel) {
+                                            .pointerInput(uiState.activePanel, screenWidthPx, isTablet) {
                                                 if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
                                                     var totalDrag = 0f
                                                     detectHorizontalDragGestures(
                                                         onDragEnd = {
-                                                            coroutineScope.launch {
-                                                                if (isTablet) {
-                                                                    var targetIndex = 0
-                                                                    if (voiceSwipeOffset.value > voiceSplitOffset) {
-                                                                        targetIndex = if (totalDrag < -20) 1 else if (totalDrag > 20) 0 else if (voiceSwipeOffset.value < voiceSplitOffset / 2) 1 else 0
-                                                                    } else {
-                                                                        targetIndex = if (totalDrag < -20) 2 else if (totalDrag > 20) 1 else if (voiceSwipeOffset.value < (voiceSplitOffset - screenWidthPx) / 2) 2 else 1
-                                                                    }
-    
-                                                                    when (targetIndex) {
-                                                                        0 -> voiceSwipeOffset.animateTo(0f)
-                                                                        1 -> {
-                                                                            voiceSwipeOffset.animateTo(voiceSplitOffset)
-                                                                            viewModel.setViewingVoiceChat(true)
-                                                                        }
-                                                                        2 -> {
-                                                                            voiceSwipeOffset.animateTo(-screenWidthPx)
-                                                                            viewModel.setViewingVoiceChat(true)
-                                                                        }
-                                                                    }
-                                                                } else {
-                                                                    val offsetToCheck = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
-                                                                    if (offsetToCheck.value > -screenWidthPx) {
-                                                                        val target = if (totalDrag < -20) -screenWidthPx else if (totalDrag > 20) 0f else if (offsetToCheck.value > -screenWidthPx / 2) 0f else -screenWidthPx
-                                                                        offsetToCheck.animateTo(target)
-                                                                        if (target == 0f) viewModel.setPanel(if (isDmSelected) HomePanel.DMS_LIST else HomePanel.SERVER_LIST)
-                                                                    } else {
-                                                                        val target = if (totalDrag < -20) -screenWidthPx else if (totalDrag > 20) 0f else if (voiceSwipeOffset.value < -screenWidthPx / 2) -screenWidthPx else 0f
-                                                                        voiceSwipeOffset.animateTo(target)
-                                                                        if (target == -screenWidthPx) viewModel.setViewingVoiceChat(true)
-                                                                    }
+                                                            val listOffset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
+                                                            if (!isTablet && listOffset.value > -screenWidthPx) {
+                                                                val target = when {
+                                                                    totalDrag < -20f -> -screenWidthPx
+                                                                    totalDrag > 20f -> 0f
+                                                                    listOffset.value > -screenWidthPx / 2f -> 0f
+                                                                    else -> -screenWidthPx
                                                                 }
+                                                                coroutineScope.launch {
+                                                                    listOffset.animateTo(target)
+                                                                    if (target == 0f) viewModel.setPanel(if (isDmSelected) HomePanel.DMS_LIST else HomePanel.SERVER_LIST)
+                                                                }
+                                                            } else {
+                                                                finishVoiceChatSwipe(totalDrag)
                                                             }
                                                             totalDrag = 0f
                                                         },
                                                         onDragCancel = {
                                                             totalDrag = 0f
                                                             coroutineScope.launch {
-                                                                if (isTablet) {
-                                                                    if (voiceSwipeOffset.value > voiceSplitOffset) {
-                                                                        voiceSwipeOffset.animateTo(0f)
-                                                                    } else {
-                                                                        voiceSwipeOffset.animateTo(-screenWidthPx)
-                                                                    }
-                                                                } else {
+                                                                if (!isTablet) {
                                                                     serverSwipeOffset.animateTo(-screenWidthPx)
                                                                     dmsSwipeOffset.animateTo(-screenWidthPx)
-                                                                    voiceSwipeOffset.animateTo(0f)
                                                                 }
+                                                                val coverChat = !isTablet || voiceSwipeOffset.value > voiceSplitOffset
+                                                                animateVoiceChatTo(if (coverChat) 0f else -screenWidthPx)
                                                             }
                                                         },
                                                         onHorizontalDrag = { change, dragAmount ->
@@ -695,7 +668,6 @@ fun HomeScreen(
                                                                     if (dragAmount > 0 || voiceSwipeOffset.value > -screenWidthPx) {
                                                                         val newOffset = (voiceSwipeOffset.value + dragAmount).coerceIn(-screenWidthPx, 0f)
                                                                         voiceSwipeOffset.snapTo(newOffset)
-                                                                        if (newOffset < 0f) viewModel.setViewingVoiceChat(true)
                                                                     }
                                                                 } else {
                                                                     val activeOffset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
@@ -721,8 +693,18 @@ fun HomeScreen(
                                     )
                             }
                         } else {
+                            val activeSwipeOffset = if (isDmSelected) dmsSwipeOffset.value else serverSwipeOffset.value
+                            val chatOffsetDp = if (isTablet) {
+                                with(density) { minOf(leftPaneWidthDp.toPx(), activeSwipeOffset + screenWidthPx).toDp() }
+                            } else 0.dp
                             ChatPanel(
                                 channelId = activeChannelId,
+                                onVideoPanelSwipe = { delta ->
+                                    handleDragEnd(if (isDmSelected) dmsSwipeOffset else serverSwipeOffset, delta, isDmSelected)
+                                },
+                                // Only count the part of the panel that actually overlaps the chat.
+                                coveredLeft = (activeSwipeOffset + screenWidthPx - with(density) { chatOffsetDp.toPx() })
+                                    .coerceAtLeast(0f).toInt(),
                                 targetMessageId = uiState.selectedMessageId,
                                 jumpTrigger = uiState.jumpTrigger,
                                 channelName = displayName,
@@ -748,31 +730,33 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .then(
                                         if (isTablet) {
-                                            val activeSwipeOffset = if (uiState.isDmsListSelected) dmsSwipeOffset.value else serverSwipeOffset.value
                                             val chatWidthDp = with(density) { kotlin.math.max(screenWidthPx - leftPaneWidthDp.toPx(), -activeSwipeOffset).toDp() }
-                                            val chatOffsetDp = with(density) { kotlin.math.min(leftPaneWidthDp.toPx(), activeSwipeOffset + screenWidthPx).toDp() }
                                             Modifier.offset(x = chatOffsetDp).width(chatWidthDp).fillMaxHeight()
                                         } else Modifier.fillMaxSize()
                                     )
                                     .pointerInput(uiState.activePanel, isTablet) {
                                         if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
+                                            val offset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
+                                            var startOffset = offset.value
                                             var totalDrag = 0f
                                             detectHorizontalDragGestures(
+                                                onDragStart = { startOffset = offset.value },
                                                 onDragEnd = {
-                                                    val offset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
                                                     handleDragEnd(offset, totalDrag, isDmSelected)
                                                     totalDrag = 0f
                                                 },
                                                 onDragCancel = {
+                                                    // A second finger can turn a partial panel swipe into a pinch.
                                                     totalDrag = 0f
+                                                    val target = startOffset
+                                                    coroutineScope.launch { offset.animateTo(target) }
                                                 },
                                                 onHorizontalDrag = { change, dragAmount ->
                                                     change.consume()
                                                     totalDrag += dragAmount
                                                     coroutineScope.launch {
-                                                        val activeOffset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
-                                                        val newOffset = (activeOffset.value + dragAmount).coerceIn(-screenWidthPx, 0f)
-                                                        activeOffset.snapTo(newOffset)
+                                                        val newOffset = (offset.value + dragAmount).coerceIn(-screenWidthPx, 0f)
+                                                        offset.snapTo(newOffset)
                                                     }
                                                 }
                                             )
