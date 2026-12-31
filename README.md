@@ -91,6 +91,11 @@ Bug reports, translations, and pull requests are always welcome! See [CONTRIBUTI
 
 If you find Sharkord Android useful, consider starring the repository or contributing to help others discover it.
 
+If you'd like to help cover dev tools, testing hardware, and electricity bills :(, voluntary one-time tips are always appreciated *(no perks attached)*:
+
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-0f172a?style=flat-square&logo=githubsponsors&logoColor=ea4aaa&labelColor=1e293b)](https://github.com/sponsors/Vigno04)
+[![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-0f172a?style=flat-square&logo=ko-fi&logoColor=ffffff&labelColor=1e293b)](https://ko-fi.com/vigno04)
+
 ## License
 
 Released under the [MIT License](LICENSE).
