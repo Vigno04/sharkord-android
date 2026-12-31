@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Sharkord</string>
-    <string name="chat_repeatOne">Повторять это видео</string>
     <string name="common_addReaction">Добавить реакцию</string>
     <string name="common_andMore">и еще %1$s</string>
     <string name="common_bannedBadge">Забанен(а)</string>

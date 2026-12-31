@@ -31,7 +31,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.ViewCompat
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.sharkord.android.R
@@ -212,7 +215,11 @@ fun MediaLightboxViewer(
 private fun ViewerNavigationBar(visible: Boolean) {
     val view = LocalView.current
     if (visible) return
-    val controller = remember(view) { ViewCompat.getWindowInsetsController(view) } ?: return
+    val controller = remember(view) {
+        view.context.findActivity()?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view)
+        }
+    } ?: return
     DisposableEffect(view) {
         val behavior = controller.systemBarsBehavior
         val bars = WindowInsetsCompat.Type.navigationBars()
@@ -223,4 +230,10 @@ private fun ViewerNavigationBar(visible: Boolean) {
             controller.systemBarsBehavior = behavior
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

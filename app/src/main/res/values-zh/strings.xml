@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Sharkord</string>
-    <string name="chat_repeatOne">循环播放此视频</string>
     <string name="common_addReaction">添加反应</string>
     <string name="common_andMore">以及其他 %1$s 人</string>
     <string name="common_bannedBadge">已封禁</string>

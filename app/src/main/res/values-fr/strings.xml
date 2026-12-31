@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Sharkord</string>
-    <string name="chat_repeatOne">Lire cette vidéo en boucle</string>
     <string name="common_addReaction">Ajouter une réaction</string>
     <string name="common_andMore">et %1$s autres</string>
     <string name="common_bannedBadge">Banni</string>

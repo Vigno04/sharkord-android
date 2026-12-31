@@ -31,7 +31,6 @@
     <string name="chat_shareFile">Condividi %1$s</string>
     <string name="chat_slideToCancel">⬅ Scorri per annullare</string>
     <string name="chat_someoneTyping">Qualcuno</string>
-    <string name="chat_repeatOne">Ripeti questo video</string>
     <string name="chat_unsupportedMediaType">Tipo di file multimediale non supportato</string>
     <string name="chat_uploading">Caricamento in corso...</string>
     <string name="chat_userIsTyping">%1$s sta scrivendo</string>
