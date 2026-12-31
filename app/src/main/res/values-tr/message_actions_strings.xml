@@ -1,0 +1,9 @@
+<resources>
+    <string name="common_moreActions">Diğer işlemler</string>
+    <string name="common_copyMessage">Mesajı Kopyala</string>
+    <string name="common_failedCopyMessage">Mesaj kopyalanamadı</string>
+    <plurals name="chat_emptyMessageWithAttachments">
+        <item quantity="one">Boş mesaj (%1$d ek)</item>
+        <item quantity="other">Boş mesaj (%1$d ek)</item>
+    </plurals>
+</resources>

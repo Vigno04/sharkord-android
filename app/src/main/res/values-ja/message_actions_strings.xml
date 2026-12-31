@@ -1,0 +1,8 @@
+<resources>
+    <string name="common_moreActions">その他の操作</string>
+    <string name="common_copyMessage">メッセージをコピー</string>
+    <string name="common_failedCopyMessage">メッセージのコピーに失敗しました</string>
+    <plurals name="chat_emptyMessageWithAttachments">
+        <item quantity="other">空のメッセージ(添付ファイル%1$d個)</item>
+    </plurals>
+</resources>

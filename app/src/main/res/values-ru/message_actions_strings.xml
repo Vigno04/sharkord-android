@@ -1,0 +1,11 @@
+<resources>
+    <string name="common_moreActions">Другие действия</string>
+    <string name="common_copyMessage">Копировать сообщение</string>
+    <string name="common_failedCopyMessage">Не удалось скопировать сообщение</string>
+    <plurals name="chat_emptyMessageWithAttachments">
+        <item quantity="one">Пустое сообщение (%1$d вложение)</item>
+        <item quantity="few">Пустое сообщение (%1$d вложения)</item>
+        <item quantity="many">Пустое сообщение (%1$d вложений)</item>
+        <item quantity="other">Пустое сообщение (%1$d вложения)</item>
+    </plurals>
+</resources>
