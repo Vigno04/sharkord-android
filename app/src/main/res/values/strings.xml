@@ -31,6 +31,7 @@
     <string name="chat_shareFile">Share %1$s</string>
     <string name="chat_slideToCancel">⬅ Slide to cancel</string>
     <string name="chat_someoneTyping">Someone</string>
+    <string name="chat_repeatOne">Repeat one</string>
     <string name="chat_unsupportedMediaType">Unsupported media type</string>
     <string name="chat_uploading">Uploading...</string>
     <string name="chat_userIsTyping">%1$s is typing</string>

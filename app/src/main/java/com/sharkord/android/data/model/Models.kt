@@ -205,7 +205,7 @@ data class MessageReplyPreview(
 
 // metadata for links and open graph previews
 data class MessageMetadata(
-    val kind: String,
+    val kind: String?,
     val url: String,
     val title: String? = null,
     val description: String? = null,

@@ -1,6 +1,7 @@
 package com.sharkord.android.ui.home.components
 
 import com.sharkord.android.data.model.MessageMetadata
+import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,6 +10,20 @@ import org.junit.Test
 
 class MessagePreviewTest {
     private val card = MessageMetadata(kind = "open_graph", url = "https://example.org", title = "X")
+
+    @Test
+    fun missingOrNullKindUsesFallbackPreviewRules() {
+        val gson = Gson()
+        for (json in listOf(
+            """{"url":"https://example.org"}""",
+            """{"url":"https://example.org","kind":null}"""
+        )) {
+            val meta = gson.fromJson(json, MessageMetadata::class.java)
+            assertFalse(meta.shouldShowPreview())
+            assertTrue(meta.copy(title = "Example").shouldShowPreview())
+            assertEquals("open_graph", meta.mergeEnrichment(card.copy(title = "Example")).kind)
+        }
+    }
 
     @Test
     fun hidesSingleCharacterTitle() {

@@ -45,8 +45,11 @@ import com.sharkord.android.data.model.Message
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.User
 import com.sharkord.android.ui.home.ChatViewModel
+import com.sharkord.android.ui.home.ViewerAttachment
+import com.sharkord.android.ui.home.adjacentAttachment
 import com.sharkord.android.ui.home.components.chat.ChatInputBar
 import com.sharkord.android.ui.home.components.chat.ChatTopBar
+import com.sharkord.android.ui.home.components.chat.MediaLightboxViewer
 import com.sharkord.android.ui.home.components.chat.MessageContextMenu
 import com.sharkord.android.ui.home.components.chat.PinnedMessagesSheet
 import androidx.compose.foundation.Image
@@ -72,6 +75,34 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.ContentCopy
 
 
+/**
+ * Displays a channel and its attachment viewer. The chat stays composed behind the viewer
+ * so dismissal can reveal the selected attachment before animating back to its thumbnail.
+ *
+ * @param channelId Channel whose messages and scroll position this panel displays.
+ * @param targetMessageId Message to reveal and highlight, or null for normal channel entry.
+ * @param jumpTrigger Change this value to repeat a jump to the same message.
+ * @param channelName Display name for the chat header.
+ * @param isDm Whether this conversation uses a direct message header.
+ * @param dmUser Other participant shown in the direct message header, when available.
+ * @param users Users available for resolving authors and mentions.
+ * @param roles Server roles used for author styling and message permissions.
+ * @param channels Channels available for resolving mentions.
+ * @param customEmojis Server emoji available to the chat.
+ * @param isActive Whether this panel handles Back and its viewer controls system navigation.
+ * @param isTablet Whether to use the large-screen panel controls.
+ * @param isChatFullScreen Whether the chat occupies the full panel area.
+ * @param coveredLeft Width in pixels obscured by the left panel inside the chat bounds.
+ *     Exclude any space already accounted for by the chat layout.
+ * @param onVideoPanelSwipe Receives the signed horizontal displacement in pixels on release
+ *     of a slow video swipe. Positive values indicate a rightward swipe.
+ * @param onToggleFullScreen Switches between split and full-width chat, when available.
+ * @param onBackClick Returns from the chat when no overlay handles Back.
+ * @param onUserClick Opens the profile for the supplied user ID.
+ * @param onChannelClick Navigates to the supplied channel ID.
+ * @param modifier Applied to the panel containing the chat and viewer.
+ * @param viewModel Owns chat state and the selected attachment for this channel.
+ */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChatPanel(
@@ -88,6 +119,8 @@ fun ChatPanel(
     isActive: Boolean = true,
     isTablet: Boolean = false,
     isChatFullScreen: Boolean = false,
+    coveredLeft: Int = 0,
+    onVideoPanelSwipe: (Float) -> Unit = {},
     onToggleFullScreen: (() -> Unit)? = null,
     onBackClick: () -> Unit,
     onUserClick: (Int) -> Unit = {},
@@ -106,6 +139,17 @@ fun ChatPanel(
 
     val uiState by viewModel.uiState.collectAsState()
     val listState = remember(channelId) { androidx.compose.foundation.lazy.LazyListState() }
+    val viewing = uiState.viewingMedia
+    // Keep the most recently viewed video only while browsing photos from its post.
+    var lastVideo by remember(channelId, viewing?.messageId) { mutableStateOf<ViewerAttachment?>(null) }
+    val viewerVideo = viewing?.takeIf { it.file.isVideo } ?: lastVideo
+    var openingAttachment by remember(channelId) { mutableStateOf<ViewerAttachment?>(null) }
+    val transition = remember(channelId, viewing) {
+        ViewerTransition(
+            opening = viewing != null && viewing == openingAttachment,
+            thumbnailUrl = viewing?.let { SharkordClient.getFileUrl(it.file) }
+        )
+    }
     val coroutineScope = rememberCoroutineScope()
     var inputText by remember(channelId) { mutableStateOf(TextFieldValue("")) }
 
@@ -241,7 +285,7 @@ fun ChatPanel(
         // Removing the last message also changes its ID, but adds no unread messages.
         val newMessageCount = countNewMessages(uiState.messages.map { it.id }, previousId)
         if (newMessageCount == 0) return@LaunchedEffect
-        if (wasFollowingEnd || lastMessage.userId == ownUserId) {
+        if (!transition.closing && (wasFollowingEnd || lastMessage.userId == ownUserId)) {
             scrollToEnd(animate = true)
         } else {
             unreadNewCount += newMessageCount
@@ -254,7 +298,7 @@ fun ChatPanel(
 
     // A preview can grow over several layouts without changing the last message ID.
     // Track only idle layouts at the end. Shrinking content already clamps to the end.
-    LaunchedEffect(listState, lastMessageId, isJumping, jumpTarget) {
+    LaunchedEffect(listState, lastMessageId, isJumping, jumpTarget, transition) {
         if (lastMessageId == null || isJumping || jumpTarget != null) return@LaunchedEffect
         fun captureEndLayout(): ChatEndLayout {
             val layout = listState.layoutInfo
@@ -273,7 +317,7 @@ fun ChatPanel(
             val before = endLayout
             endLayout = null
             if (layout == null || listState.isScrollInProgress) return@collect
-            if (before != null && listState.canScrollForward && captureEndLayout().grewSince(before)) {
+            if (!transition.closing && before != null && listState.canScrollForward && captureEndLayout().grewSince(before)) {
                 listState.scrollToItem(layout.totalItemsCount - 1)
             }
             if (!listState.canScrollForward) endLayout = captureEndLayout()
@@ -295,7 +339,7 @@ fun ChatPanel(
     // system back button interception
     BackHandler(enabled = isActive) {
         when {
-            uiState.viewingMediaFile != null -> viewModel.setViewingMediaFile(null)
+            viewing != null -> transition.close()
             showMenuMessage != null          -> showMenuMessage = null
             isEmojiPickerOpen                -> isEmojiPickerOpen = false
             uiState.showPinnedMessages       -> viewModel.setPinnedMessagesVisible(false)
@@ -432,7 +476,7 @@ fun ChatPanel(
                     else -> {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier
+                            modifier = transition.listModifier
                                 .fillMaxSize()
                                 .pointerInput(Unit) {
                                     detectTapGestures(
@@ -467,7 +511,10 @@ fun ChatPanel(
                                     roles = roles,
                                     ownUserId = ownUserId,
                                     isHighlighted = message.id == playingHighlightId,
-                                    fullscreenMediaId = uiState.viewingMediaFile?.id,
+                                    fullscreenMediaId = viewing?.takeIf { it.messageId == message.id }?.file?.id,
+                                    viewerOpen = viewing != null,
+                                    viewerVideo = viewerVideo,
+                                    thumbnailModifier = transition.thumbnailModifier,
                                     onUserClick = onUserClick,
                                     onChannelClick = onChannelClick,
                                     onLinkLongClick = { url -> showLinkMenuUrl = url },
@@ -492,7 +539,10 @@ fun ChatPanel(
                                     },
                                     onMediaClick = { file ->
                                         if (file.isImage || file.isVideo) {
-                                            viewModel.setViewingMediaFile(file)
+                                            dismissInputPanel()
+                                            val attachment = ViewerAttachment(message.id, file)
+                                            openingAttachment = attachment
+                                            viewModel.setViewingMedia(attachment)
                                         } else {
                                             viewModel.downloadAndOpenFile(context, file)
                                         }
@@ -791,15 +841,49 @@ fun ChatPanel(
         }
 
         // media Lightbox Overlay
-        val viewingFile = uiState.viewingMediaFile
-        if (viewingFile != null) {
-            com.sharkord.android.ui.home.components.chat.MediaLightboxViewer(
-                file = viewingFile,
-                onClose = { viewModel.setViewingMediaFile(null) },
-                onDownload = { viewModel.downloadFile(context, viewingFile) },
-                onShare = { viewModel.shareFile(context, viewingFile) }
-            )
+        if (viewing != null) {
+            val file = viewing.file
+            if (file.isVideo) SideEffect { lastVideo = viewing }
+            viewerVideo?.let { video ->
+                SharkordClient.getFileUrl(video.file)?.let { url -> RetainViewerPlayer(url) }
+            }
+            LaunchedEffect(transition, transition.closing) {
+                openingAttachment = null
+                if (!transition.closing) {
+                    transition.expandFromAttachment()
+                    return@LaunchedEffect
+                }
+                val index = uiState.messages.indexOfFirst { message ->
+                    message.id == viewing.messageId && message.files.any { it.id == file.id }
+                }
+                try {
+                    if (index >= 0) transition.shrinkToAttachment(listState, viewing.messageId, index + headerOffset)
+                } finally {
+                    if (viewModel.uiState.value.viewingMedia == viewing) viewModel.setViewingMedia(null)
+                }
+            }
+            key(viewing.messageId, file.id) {
+                MediaLightboxViewer(
+                    file = file,
+                    modifier = with(transition) {
+                        Modifier.viewerTransition(coveredLeft, outlineColor = textPrimary)
+                    },
+                    onAspectRatioChanged = { transition.mediaAspect = it },
+                    isActive = isActive,
+                    coveredLeft = coveredLeft,
+                    onClose = transition::close,
+                    onVideoPanelSwipe = { delta ->
+                        if (isActive && !transition.closing) onVideoPanelSwipe(delta)
+                    },
+                    onBrowse = { next ->
+                        if (!transition.closing) {
+                            uiState.messages.adjacentAttachment(viewing, next)?.let(viewModel::setViewingMedia)
+                        }
+                    },
+                    onDownload = { viewModel.downloadFile(context, file) },
+                    onShare = { viewModel.shareFile(context, file) }
+                )
+            }
         }
     }
 }
-

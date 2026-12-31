@@ -62,6 +62,7 @@ import com.sharkord.android.ui.components.AsyncImageState
 import com.sharkord.android.ui.components.rememberAsyncImagePainter
 import com.sharkord.android.ui.components.rememberAsyncImageState
 import com.sharkord.android.ui.components.rememberVideoThumbnailState
+import com.sharkord.android.ui.home.ViewerAttachment
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -228,9 +229,31 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendSegmentWithMe
     append(segment.substring(cur))
 }
 
-// renders a single chat message in the message list
-// groups consecutive messages from the same author (compact mode) to mirror
-// discord's visual style — only the first message in a run shows the avatar + name
+/**
+ * Renders a chat message and its attachments. Only the selected attachment supplies the
+ * thumbnail bounds for the viewer transition, even if another post uses the same file.
+ *
+ * @param message Message to render.
+ * @param previousMessage Preceding message used to group consecutive posts by the same author.
+ * @param users Users available for resolving the author and mentions.
+ * @param roles Server roles used to determine the author’s display color.
+ * @param ownUserId Signed-in user ID for distinguishing the user's own messages.
+ * @param isHighlighted Whether to highlight this row after a jump.
+ * @param modifier Applied to the message row.
+ * @param fullscreenMediaId Selected file ID when the viewer targets this message, otherwise null.
+ * @param viewerOpen Whether a viewer session is active, including while browsing images.
+ * @param viewerVideo Video held by the viewer for the current post, or null when only
+ *     inline players can keep playback alive.
+ * @param thumbnailModifier Applied to the selected thumbnail to measure its transition bounds.
+ * @param onLongClick Receives the message when the row is long-pressed.
+ * @param onReplyClick Receives the ID of the original message when its reply preview is tapped.
+ * @param onReactionClick Receives the message ID and emoji code of the tapped reaction.
+ * @param onMediaClick Receives the attachment to open or download.
+ * @param onMediaLongClick Receives the long-pressed attachment.
+ * @param onUserClick Receives the selected user ID.
+ * @param onChannelClick Receives the selected channel ID.
+ * @param onLinkLongClick Receives the URL of the long-pressed link.
+ */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun MessageItem(
@@ -242,6 +265,9 @@ fun MessageItem(
     isHighlighted: Boolean = false,
     modifier: Modifier = Modifier,
     fullscreenMediaId: String? = null,
+    viewerOpen: Boolean = false,
+    viewerVideo: ViewerAttachment? = null,
+    thumbnailModifier: Modifier = Modifier,
     onLongClick: (Message) -> Unit = {},
     onReplyClick: (Int) -> Unit = {},
     onReactionClick: (Int, String) -> Unit = { _, _ -> },
@@ -962,6 +988,7 @@ fun MessageItem(
                         val mimeType = file.mimeType?.lowercase() ?: ""
                         val isImage = mimeType.startsWith("image/") || extension in listOf("png", "jpg", "jpeg", "webp", "gif")
                         val isVideo = mimeType.startsWith("video/") || extension in listOf("mp4", "mkv", "mov", "webm", "avi")
+                        val targetModifier = if (fullscreenMediaId == file.id) thumbnailModifier else Modifier
                         val isAudio = mimeType.startsWith("audio/") || extension in listOf("m4a", "mp3", "wav", "aac", "ogg")
 
                         when {
@@ -973,6 +1000,7 @@ fun MessageItem(
                                         .padding(top = 4.dp)
                                         .width(240.dp)
                                         .height(160.dp)
+                                        .then(targetModifier)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(SharkordTheme.colors.cardColor)
                                         .combinedClickable(
@@ -1006,9 +1034,19 @@ fun MessageItem(
                                 var isPlayingInline by remember(message.id, file.id) { mutableStateOf(false) }
                                 val isOverlayActive = fullscreenMediaId == file.id
 
-                                LaunchedEffect(isOverlayActive) {
-                                    if (isOverlayActive) {
+                                // After leaving the post, only this composed row keeps the player.
+                                // A fresh row must not restart a video that has already been released.
+                                var playedInViewer by remember(message.id, file.id, viewerOpen) { mutableStateOf(false) }
+                                val selectedForPlayback = isOverlayActive ||
+                                    (viewerVideo?.messageId == message.id && viewerVideo.file.id == file.id)
+                                LaunchedEffect(message.id, file.id, selectedForPlayback, viewerVideo != null) {
+                                    if (selectedForPlayback) {
+                                        playedInViewer = true
                                         isPlayingInline = true
+                                    } else if (playedInViewer && viewerVideo != null) {
+                                        // Selecting a different video ends the previous handoff.
+                                        playedInViewer = false
+                                        isPlayingInline = false
                                     }
                                 }
 
@@ -1017,6 +1055,7 @@ fun MessageItem(
                                         .padding(top = 4.dp)
                                         .width(240.dp)
                                         .height(160.dp)
+                                        .then(targetModifier)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(Color.Black)
                                         .then(
@@ -1035,7 +1074,7 @@ fun MessageItem(
                                         CustomVideoPlayer(
                                             videoUrl = videoUrl,
                                             autoPlay = true,
-                                            isOverlayActive = fullscreenMediaId == file.id,
+                                            isOverlayActive = isOverlayActive,
                                             onFullscreenClick = { onMediaClick(file) },
                                             onReturnToThumbnail = { isPlayingInline = false },
                                             modifier = Modifier.fillMaxSize()
@@ -1062,7 +1101,7 @@ fun MessageItem(
                                             }
                                         }
 
-                                        // Sleek translucent play button overlay matching CustomVideoPlayer
+                                        // The play button starts inline playback. The surrounding thumbnail opens the viewer.
                                         Box(
                                             modifier = Modifier
                                                 .size(50.dp)

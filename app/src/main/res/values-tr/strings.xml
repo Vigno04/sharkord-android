@@ -31,6 +31,7 @@
     <string name="chat_shareFile">%1$s dosyasını paylaş</string>
     <string name="chat_slideToCancel">⬅ İptal etmek için kaydırın</string>
     <string name="chat_someoneTyping">Birisi</string>
+    <string name="chat_repeatOne">Bu videoyu tekrarla</string>
     <string name="chat_unsupportedMediaType">Desteklenmeyen medya türü</string>
     <string name="chat_uploading">Yükleniyor...</string>
     <string name="chat_userIsTyping">%1$s yazıyor</string>

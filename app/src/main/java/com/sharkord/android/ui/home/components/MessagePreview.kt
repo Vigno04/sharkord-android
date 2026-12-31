@@ -20,7 +20,7 @@ internal val MessageMetadata.domainName: String?
 
 internal fun MessageMetadata.shouldShowPreview(): Boolean = when (kind) {
     "media" -> mediaType == "image"
-    "open_graph", "fallback" ->
+    "open_graph", "fallback", null ->
         !description.isNullOrBlank() ||
             title.orEmpty().trim().length > 1 ||
             siteName.orEmpty().trim().length > 1 ||
@@ -293,7 +293,7 @@ internal fun MessageMetadata.mergeEnrichment(enriched: MessageMetadata): Message
     val finalImages = if (!isPlaceholderPreviewImage(previewImageUrl)) images else enriched.images?.takeIf { it.isNotEmpty() } ?: images
     val finalFavicons = if (previewFaviconUrl != null) favicons else enriched.favicons?.takeIf { it.isNotEmpty() }
     return copy(
-        kind = if (kind == "fallback" && (!finalTitle.isNullOrBlank() || !finalImages.isNullOrEmpty())) "open_graph" else kind,
+        kind = if ((kind == null || kind == "fallback") && (!finalTitle.isNullOrBlank() || !finalImages.isNullOrEmpty())) "open_graph" else kind,
         title = finalTitle,
         description = finalDesc,
         siteName = finalSite,
