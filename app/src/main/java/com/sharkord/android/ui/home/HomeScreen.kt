@@ -409,6 +409,9 @@ fun HomeScreen(
                                 }
                             }
 
+                            // The voice panel's right edge is screenWidthPx + vActiveOffset.
+                            // As it opens on tablets, chat shrinks to the rightmost third of the
+                            // screen. Past that split, the voice panel starts to cover the chat.
                             val voiceSplitOffset = -screenWidthPx / 3f
                             val vActiveOffset = voiceSwipeOffset.value
                             
@@ -422,9 +425,10 @@ fun HomeScreen(
 
                             Box(modifier = Modifier.fillMaxSize()) {
                                 /**
-                                 * Settle a swipe from the voice panel, chat or video viewer.
-                                 * A video swipe reports its direction without moving the panel
-                                 * first, so at the split position either direction is possible.
+                                 * Settle a swipe from the voice panel or chat.
+                                 * Phones switch between full chat and full voice.
+                                 * Tablets also have a split position, where the drag
+                                 * direction determines which adjacent panel to open.
                                  *
                                  * @param totalDrag Horizontal displacement in pixels, positive to the right.
                                  */
@@ -448,7 +452,8 @@ fun HomeScreen(
                                 // chat Panel (underneath)
                                 ChatPanel(
                                     channelId = activeChannelId,
-                                    onVideoPanelSwipe = ::finishVoiceChatSwipe,
+                                    // Measure overlap from the chat's left edge. At the split the
+                                    // viewer already fits the narrower chat, so coveredLeft is zero.
                                     coveredLeft = (screenWidthPx + vActiveOffset - with(density) { voiceChatOffsetDp.toPx() })
                                         .coerceAtLeast(0f).toInt(),
                                     targetMessageId = uiState.selectedMessageId,
@@ -478,7 +483,11 @@ fun HomeScreen(
                                     onUserClick = { userId -> viewModel.showProfileSheet(userId) },
                                     onChannelClick = { chId -> viewModel.selectChannel(chId) },
                                     modifier = Modifier
-                                        .then(if (isTablet) Modifier.offset(x = voiceChatOffsetDp).width(voiceChatWidthDp).fillMaxHeight() else Modifier.fillMaxSize())
+                                        .then(if (isTablet) Modifier.offset(x = voiceChatOffsetDp).width(voiceChatWidthDp).fillMaxHeight() else Modifier.fillMaxSize()),
+                                    // ChatPanel keeps the layout above but detaches this detector while
+                                    // the viewer is open. Even drags starting on viewer controls must
+                                    // leave the voice panel in place. VoicePanel handles its own swipes.
+                                    panelSwipeModifier = Modifier
                                         .pointerInput(uiState.activePanel, screenWidthPx, isTablet) {
                                             if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
                                                 var totalDrag = 0f
@@ -694,15 +703,15 @@ fun HomeScreen(
                             }
                         } else {
                             val activeSwipeOffset = if (isDmSelected) dmsSwipeOffset.value else serverSwipeOffset.value
+                            // On tablets the chat's left edge follows the channel or DM list up to
+                            // the split. On phones the list slides over a full-width chat.
                             val chatOffsetDp = if (isTablet) {
                                 with(density) { minOf(leftPaneWidthDp.toPx(), activeSwipeOffset + screenWidthPx).toDp() }
                             } else 0.dp
                             ChatPanel(
                                 channelId = activeChannelId,
-                                onVideoPanelSwipe = { delta ->
-                                    handleDragEnd(if (isDmSelected) dmsSwipeOffset else serverSwipeOffset, delta, isDmSelected)
-                                },
-                                // Only count the part of the panel that actually overlaps the chat.
+                                // Subtract the space already reserved for the list so the viewer
+                                // excludes only the part of the list that overlaps the chat.
                                 coveredLeft = (activeSwipeOffset + screenWidthPx - with(density) { chatOffsetDp.toPx() })
                                     .coerceAtLeast(0f).toInt(),
                                 targetMessageId = uiState.selectedMessageId,
@@ -733,7 +742,11 @@ fun HomeScreen(
                                             val chatWidthDp = with(density) { kotlin.math.max(screenWidthPx - leftPaneWidthDp.toPx(), -activeSwipeOffset).toDp() }
                                             Modifier.offset(x = chatOffsetDp).width(chatWidthDp).fillMaxHeight()
                                         } else Modifier.fillMaxSize()
-                                    )
+                                    ),
+                                // Keep this detector separate from layout so ChatPanel can disable it
+                                // through the viewer's exit animation. Swipes on the exposed list
+                                // still work because the list has its own detector.
+                                panelSwipeModifier = Modifier
                                     .pointerInput(uiState.activePanel, isTablet) {
                                         if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
                                             val offset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
@@ -746,7 +759,7 @@ fun HomeScreen(
                                                     totalDrag = 0f
                                                 },
                                                 onDragCancel = {
-                                                    // A second finger can turn a partial panel swipe into a pinch.
+                                                    // Undo any partial panel movement when the gesture is cancelled.
                                                     totalDrag = 0f
                                                     val target = startOffset
                                                     coroutineScope.launch { offset.animateTo(target) }

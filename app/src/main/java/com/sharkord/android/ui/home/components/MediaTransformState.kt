@@ -28,7 +28,6 @@ internal class MediaTransformState(private val onAspectRatioChanged: (Float) -> 
     var transform by mutableStateOf(MediaTransform())
         private set
     var onFlick: ((MediaFlick) -> Unit)? = null
-    var onPanelSwipe: ((Float) -> Unit)? = null
     private var startedOnSeekBar = false
     private var motionVersion = 0L
 
@@ -111,24 +110,24 @@ internal class MediaTransformState(private val onAspectRatioChanged: (Float) -> 
      * Tracks gestures in viewer coordinates. A second finger takes over from a pending tap
      * or seek. Consume each pointer count change and rebase [MediaGestureReference] without
      * moving or scaling the media, since the centroid can jump even with stationary fingers.
+     * After a pinch, the remaining finger can pan from its new position. The gesture stays
+     * captured until the last finger lifts, so it cannot resume a seek or trigger a flick.
      *
-     * Only a single-finger gesture outside the seek bar can trigger [onFlick]. A pan, zoom
-     * or viewport change cancels it. The side panel changes the viewer width or its left
-     * overlap. Scrolling the message list behind the viewer affects neither.
+     * A one-finger drag outside the seek bar pans along axes where the media overflows.
+     * Only a single-finger gesture that leaves the media and viewport stationary can trigger
+     * [onFlick]. Moving a panel can change the viewport width or overlap. Scrolling the
+     * message list behind the viewer affects neither.
      *
-     * On release, measure net travel along the dominant axis (at least
-     * 48 dp) and average speed from first down to last up. Image flicks and vertical video
-     * flicks require 600 dp/s. Horizontal video flicks require 750 dp/s so slower swipes
-     * that meet the distance threshold can move the panel via [onPanelSwipe].
+     * Photos and videos both require at least 48 dp of net travel along the dominant axis
+     * and an average speed of at least 600 dp/s from first down to last up. Once this detector
+     * captures a drag, it consumes it through release even if it is too slow to trigger a flick.
      *
-     * @param video Enables timeline handling and slow panel swipes. Video panning needs two
-     *     fingers, and lifting one after a pinch keeps the remaining touch consumed.
+     * [ChatPanel] disables its own panel swipe detector while the viewer is open. This also
+     * covers drags that start on a header button or on a seek bar that disappears mid-gesture.
+     *
      * @param onTap Handles a single tap outside child controls. A double tap restores the fit.
      */
-    fun Modifier.gestures(
-        video: Boolean,
-        onTap: () -> Unit = {}
-    ) = then(viewportModifier).pointerInput(this@MediaTransformState, video) {
+    fun Modifier.gestures(onTap: () -> Unit = {}) = then(viewportModifier).pointerInput(this@MediaTransformState) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             startedOnSeekBar = false
@@ -140,7 +139,6 @@ internal class MediaTransformState(private val onAspectRatioChanged: (Float) -> 
             var count = 1
             var captured = false
             var multiple = false
-            var delegated = false
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val fingers = event.changes.filter { it.pressed }
@@ -157,34 +155,30 @@ internal class MediaTransformState(private val onAspectRatioChanged: (Float) -> 
                         reference = MediaGestureReference(transform, focus.x, focus.y, span)
                         captured = true
                     } else {
-                        if (!captured && !delegated && distance > viewConfiguration.touchSlop) {
-                            // A slow start can still become a flick. Keep the panel still until release.
-                            captured = !video || (!startedOnSeekBar && onFlick != null)
-                            delegated = !captured
+                        if (!captured && !startedOnSeekBar && distance > viewConfiguration.touchSlop) {
+                            captured = true
                         }
                         val bounds = viewport
-                        if (captured && (count > 1 || !video) && bounds != null) {
+                        if (captured && bounds != null) {
                             val next = reference.transform(focus.x, focus.y, span, bounds)
                             if (transform != next) motionVersion++
                             transform = next
                         }
                     }
-                } else if (!multiple && !delegated && !startedOnSeekBar && version == motionVersion &&
-                    distance >= minDistance && onFlick != null
+                } else if (!multiple && !startedOnSeekBar &&
+                    version == motionVersion && distance >= minDistance
                 ) {
                     captured = true
-                    val horizontal = abs(delta.x) > abs(delta.y)
-                    // Only horizontal video gestures compete with the channel panel.
-                    val minSpeed = if (video && horizontal) 750.dp else 600.dp
                     val elapsed = (change.uptimeMillis - down.uptimeMillis).coerceAtLeast(1L)
-                    val fast = distance >= minSpeed.toPx() * elapsed / 1000f
-                    when {
-                        fast && !horizontal -> onFlick?.invoke(MediaFlick.Close)
-                        fast -> onFlick?.invoke(if (delta.x < 0f) MediaFlick.Next else MediaFlick.Previous)
-                        video && horizontal -> onPanelSwipe?.invoke(delta.x)
+                    if (distance >= 600.dp.toPx() * elapsed / 1000f) {
+                        val action = when {
+                            abs(delta.y) >= abs(delta.x) -> MediaFlick.Close
+                            delta.x < 0f -> MediaFlick.Next
+                            else -> MediaFlick.Previous
+                        }
+                        onFlick?.invoke(action)
                     }
                 }
-                // Retain ownership through the last up, including after a video pinch.
                 if (captured) event.changes.forEach { it.consume() }
             } while (fingers.isNotEmpty())
         }

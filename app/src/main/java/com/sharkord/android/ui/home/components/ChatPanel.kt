@@ -94,14 +94,14 @@ import androidx.compose.material.icons.filled.ContentCopy
  * @param isChatFullScreen Whether the chat occupies the full panel area.
  * @param coveredLeft Width in pixels obscured by the left panel inside the chat bounds.
  *     Exclude any space already accounted for by the chat layout.
- * @param onVideoPanelSwipe Receives the signed horizontal displacement in pixels on release
- *     of a slow video swipe. Positive values indicate a rightward swipe.
  * @param onToggleFullScreen Switches between split and full-width chat, when available.
  * @param onBackClick Returns from the chat when no overlay handles Back.
  * @param onUserClick Opens the profile for the supplied user ID.
  * @param onChannelClick Navigates to the supplied channel ID.
  * @param modifier Applied to the panel containing the chat and viewer.
  * @param viewModel Owns chat state and the selected attachment for this channel.
+ * @param panelSwipeModifier Handles swipes from the chat to move the adjacent panel.
+ *     Detached while the media viewer is open, including its exit transition.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -120,13 +120,13 @@ fun ChatPanel(
     isTablet: Boolean = false,
     isChatFullScreen: Boolean = false,
     coveredLeft: Int = 0,
-    onVideoPanelSwipe: (Float) -> Unit = {},
     onToggleFullScreen: (() -> Unit)? = null,
     onBackClick: () -> Unit,
     onUserClick: (Int) -> Unit = {},
     onChannelClick: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
-    viewModel: ChatViewModel = viewModel(key = "chat_$channelId")
+    viewModel: ChatViewModel = viewModel(key = "chat_$channelId"),
+    panelSwipeModifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val clipboard = androidx.compose.ui.platform.LocalClipboard.current
@@ -349,6 +349,7 @@ fun ChatPanel(
 
     Box(
         modifier = modifier
+            .then(if (viewing == null) panelSwipeModifier else Modifier)
             .fillMaxSize()
             .background(bgColor)
     ) {
@@ -862,9 +863,10 @@ fun ChatPanel(
                     if (viewModel.uiState.value.viewingMedia == viewing) viewModel.setViewingMedia(null)
                 }
             }
-            key(viewing.messageId, file.id) {
+            key(channelId) {
                 MediaLightboxViewer(
                     file = file,
+                    messageId = viewing.messageId,
                     modifier = with(transition) {
                         Modifier.viewerTransition(coveredLeft, outlineColor = textPrimary)
                     },
@@ -872,9 +874,6 @@ fun ChatPanel(
                     isActive = isActive,
                     coveredLeft = coveredLeft,
                     onClose = transition::close,
-                    onVideoPanelSwipe = { delta ->
-                        if (isActive && !transition.closing) onVideoPanelSwipe(delta)
-                    },
                     onBrowse = { next ->
                         if (!transition.closing) {
                             uiState.messages.adjacentAttachment(viewing, next)?.let(viewModel::setViewingMedia)
