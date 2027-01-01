@@ -343,5 +343,16 @@
   "settings_rateLimitsResetDefaults": "Varsayılanlara sıfırla",
   "settings_rateLimitsTab": "Hız Sınırları",
   "settings_rateLimitsTitle": "Hız Sınırları",
-  "settings_rateLimitsUpdated": "Hız sınırları güncellendi"
+  "settings_rateLimitsUpdated": "Hız sınırları güncellendi",
+  "sidebar_bitrate": "Bit hızı: %1$s/s",
+  "sidebar_codec": "Kodek: %1$s",
+  "sidebar_frameRate": "Kare hızı: %1$s fps",
+  "sidebar_framesEncoded": "Kodlanan kare sayısı: %1$s",
+  "sidebar_packets": "Paket sayısı: %1$s",
+  "sidebar_packetsLost": "Kayıp paket sayısı: %1$s",
+  "sidebar_qualityLimited": "Kalite sınırlaması: %1$s",
+  "sidebar_rate": "Hız: %1$s/s",
+  "sidebar_resolution": "Çözünürlük: %1$s×%2$s",
+  "sidebar_rtt": "RTT: %1$s ms",
+  "sidebar_simulcastLayers": "Simulcast katmanları: %1$s"
 }
