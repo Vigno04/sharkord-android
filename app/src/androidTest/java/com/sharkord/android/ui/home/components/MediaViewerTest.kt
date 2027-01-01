@@ -10,12 +10,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.core.graphics.createBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.Player
@@ -51,7 +53,7 @@ class MediaViewerTest {
     }
 
     private fun cacheBitmap(file: FileInfo, width: Int, height: Int, fullColor: Int = android.graphics.Color.BLUE) {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         bitmap.eraseColor(android.graphics.Color.BLUE)
         val url = requireNotNull(SharkordClient.getFileUrl(file))
         for (key in listOf(url, "full_$url")) {
@@ -400,11 +402,11 @@ class MediaViewerTest {
 
     @Test
     fun zoomedOutImageCentersInUncoveredAreaAndStaysPutWhenHeaderHides() {
-        val panel = mutableStateOf(0f)
+        val panel = mutableFloatStateOf(0f)
         rule.setContent {
             SharkordTheme {
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)) {
-                    val left = (constraints.maxWidth * panel.value).toInt()
+                    val left = (constraints.maxWidth * panel.floatValue).toInt()
                     MediaLightboxViewer(
                         file = image,
                         onClose = {},
@@ -413,7 +415,7 @@ class MediaViewerTest {
                         modifier = Modifier.testTag("viewer"),
                         coveredLeft = left
                     )
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(panel.value).background(Color.Black))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(panel.floatValue).background(Color.Black))
                 }
             }
         }
@@ -450,7 +452,7 @@ class MediaViewerTest {
         }
         close.assertExists()
         checkCenter(0f)
-        rule.runOnIdle { panel.value = 0.4f }
+        rule.runOnIdle { panel.floatValue = 0.4f }
         checkCenter(0.4f)
         viewer.performTouchInput { click(Offset(width * 0.7f, centerY)) }
         waitForNavigation(false)
