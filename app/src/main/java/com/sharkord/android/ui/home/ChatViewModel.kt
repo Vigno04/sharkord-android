@@ -752,7 +752,6 @@ class ChatViewModel : ViewModel() {
     }
 
     override fun onCleared() {
-        super.onCleared()
         eventJob?.cancel()
         typingExpiryJob?.cancel()
     }
