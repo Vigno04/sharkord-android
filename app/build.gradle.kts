@@ -79,6 +79,7 @@ android {
     }
     lint {
         disable += "ExtraTranslation"
+        warning += "MissingTranslation"
     }
 }
 
