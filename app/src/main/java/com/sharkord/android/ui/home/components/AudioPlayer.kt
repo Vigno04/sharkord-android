@@ -229,11 +229,7 @@ fun AudioPlayer(
     val proximitySensor = remember { sensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY) }
 
     val wakeLock = remember {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            powerManager.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Sharkord:AudioPlayerProximity")
-        } else {
-            null
-        }
+        powerManager.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Sharkord:AudioPlayerProximity")
     }
 
     var isNear by remember { mutableStateOf(false) }
@@ -291,7 +287,7 @@ fun AudioPlayer(
                 sensorManager.registerListener(sensorEventListener, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
             }
             try {
-                wakeLock?.takeIf { !it.isHeld }?.acquire()
+                wakeLock.takeIf { !it.isHeld }?.acquire()
             } catch (e: Exception) {
                 Log.e("AudioPlayer", "WakeLock acquire failed", e)
             }
@@ -299,7 +295,7 @@ fun AudioPlayer(
             onDispose {
                 sensorManager.unregisterListener(sensorEventListener)
                 try {
-                    wakeLock?.takeIf { it.isHeld }?.release()
+                    wakeLock.takeIf { it.isHeld }?.release()
                 } catch (e: Exception) {
                     Log.e("AudioPlayer", "WakeLock release failed", e)
                 }
