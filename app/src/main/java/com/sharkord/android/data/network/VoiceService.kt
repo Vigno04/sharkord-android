@@ -1,15 +1,17 @@
 package com.sharkord.android.data.network
 
+import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
 import android.content.pm.ServiceInfo
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.google.gson.JsonObject
 import com.sharkord.android.MainActivity
 import com.sharkord.android.R
@@ -242,9 +244,12 @@ class VoiceService : Service() {
         SharkordClient.voiceEngine.setMicEnabled(!micMuted)
         SharkordClient.voiceEngine.setSoundEnabled(!soundMuted)
         
-        // update notification
-        val manager = getSystemService<NotificationManager>()
-        manager?.notify(NOTIFICATION_ID, buildNotification())
+        // Notification permission must not gate voice state synchronization.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification())
+        }
 
         // notify server
         scope.launch {
@@ -317,13 +322,10 @@ class VoiceService : Service() {
 
     // creates the notification channel for modern android versions
     private fun createNotificationChannel() {
-        val serviceChannel = NotificationChannel(
-            CHANNEL_ID,
-            "Voice Service Channel",
-            NotificationManager.IMPORTANCE_LOW
-        )
-        val manager = getSystemService<NotificationManager>()
-        manager?.createNotificationChannel(serviceChannel)
+        val serviceChannel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName("Voice Service Channel")
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(serviceChannel)
     }
 
     private fun showOverlay() {
