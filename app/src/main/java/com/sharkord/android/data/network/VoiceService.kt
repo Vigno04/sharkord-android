@@ -135,19 +135,15 @@ class VoiceService : Service() {
     private fun startForegroundService() {
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            if (isScreenSharing) {
-                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            // Android 10 needs the media projection type only while sharing the screen.
+            var type = if (isScreenSharing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                if (SharkordClient.isVoiceEngineInitialized && SharkordClient.voiceEngine.videoEngine.cameraEnabled) {
+                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                }
             }
-            if (SharkordClient.isVoiceEngineInitialized && SharkordClient.voiceEngine.videoEngine.cameraEnabled) {
-                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-            }
-            
-            startForeground(
-                NOTIFICATION_ID, 
-                buildNotification(), 
-                type
-            )
+            startForeground(NOTIFICATION_ID, buildNotification(), type)
         } else {
             startForeground(NOTIFICATION_ID, buildNotification())
         }
