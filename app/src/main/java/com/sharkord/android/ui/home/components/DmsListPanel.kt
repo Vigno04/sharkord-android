@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,7 @@ import com.sharkord.android.ui.home.HomeUiState
 import com.sharkord.android.ui.home.HomeViewModel
 import com.sharkord.android.ui.theme.SharkordTheme
 
+@SuppressLint("ModifierParameter")
 @Composable
 fun DmsListPanel(
     data: JoinServerData,

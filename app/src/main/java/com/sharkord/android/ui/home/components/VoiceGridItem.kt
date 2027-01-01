@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -72,6 +73,7 @@ sealed interface VoiceDisplayItem {
     }
 }
 
+@SuppressLint("ModifierParameter")
 @Composable
 fun VoiceGridItem(
     displayItem: VoiceDisplayItem,

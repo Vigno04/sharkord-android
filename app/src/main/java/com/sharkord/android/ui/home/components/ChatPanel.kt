@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.components.resetText
 import androidx.compose.foundation.text.input.TextFieldState
 import kotlinx.coroutines.flow.drop
@@ -105,6 +106,7 @@ import androidx.compose.material.icons.filled.ContentCopy
  * @param viewModel Owns chat state and the selected attachment for this channel.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun ChatPanel(
     channelId: Int,

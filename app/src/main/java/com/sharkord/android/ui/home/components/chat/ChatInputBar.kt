@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components.chat
 
+import android.annotation.SuppressLint
 import com.sharkord.android.utils.vibrateBriefly
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import com.sharkord.android.ui.theme.SharkordTheme
@@ -114,6 +115,7 @@ internal fun extractEmojiShortcodeQuery(textBeforeCursor: String): Pair<Int, Str
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun ChatInputBar(
     channelName: String,

@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -62,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.graphicsLayer
 @OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun VoicePanel(
     channelName: String,

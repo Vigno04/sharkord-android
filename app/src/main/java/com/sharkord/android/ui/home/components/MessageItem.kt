@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.media.MediaPlayer
  import android.net.Uri
@@ -255,6 +256,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendSegmentWithMe
  * @param onLinkLongClick Receives the URL of the long-pressed link.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun MessageItem(
     message: Message,

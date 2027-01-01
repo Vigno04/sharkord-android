@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components.chat
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -48,6 +49,7 @@ import com.sharkord.android.data.network.SharkordClient
 import com.sharkord.android.ui.components.rememberAsyncImagePainter
 
 @OptIn(ExperimentalLayoutApi::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun MessageContextMenu(
     message: Message,
