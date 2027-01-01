@@ -1,0 +1,51 @@
+<!-- SplashScreen requires a 288dp canvas for icons without a background, above VectorRaster's 200dp guideline. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108"
+    tools:ignore="VectorRaster">
+    <!-- Keep the shark inside the circular mask. The launcher uses the same 108-unit grid. -->
+    <path
+        android:fillColor="#08080B"
+        android:strokeColor="#08080B"
+        android:strokeWidth="1"
+        android:strokeLineJoin="round"
+        android:pathData="M25 41.4 C33 36.6 45 31.8 53.7 32.1 Q59.4 26.8 64.6 26.3 Q62 30.2 64 34.8
+            Q69 37.3 72.5 41.4 Q79 43.6 82.6 50.1 Q80 49.5 76.5 50
+            C78.6 60.7 73.4 68.1 64 71.7 Q64 74 63.3 76.3 L58.5 73.1 L54.4 73.3
+            Q51.6 79.8 46.1 81.5 Q47.5 77.8 47.1 71.6 L38.4 59.5 Q46.1 60.4 53.3 68.6
+            Q57.7 66.8 60.3 62 Q60.2 59 58.2 56.4 C54 57.5 51.5 60.5 48.1 60.1 Q49 57.2 51.7 53.5
+            C47.4 52.9 41.3 56.6 38.3 52.7 Q36 51 35.5 48.3 Q26.2 44.6 25 41.4 Z" />
+    <path
+        android:fillColor="#656568"
+        android:pathData="M25.7 41.4 C62 22.3 77.5 40.8 75.7 58 Q73.4 50 66.5 47.8
+            Q74 50.5 74.8 59.8 Q69 53 61.2 49.6 L61.8 47.2 C45 39.3 43 42.1 25.7 41.4 Z
+            M55 31.7 Q59.2 28.6 63.2 27.5 Q61.3 30.5 62.9 33.8 Q59 32.2 55 31.7 Z
+            M73.6 42.6 Q78 44.2 81.2 49.1 L77 49.4 Z
+            M70.5 55.1 L74.4 60.3 Q72.7 66.2 65.5 69.9 Q73.8 64.9 70.5 55.1 Z
+            M59.8 73 L63.4 72 L63 75.3 Z M49.3 59.1 L52.6 53.6 Q55.8 54.5 57.2 55.9 Q54 56.3 49.3 59.1 Z
+            M39.7 60.6 Q47 61.9 53.2 69 L56 68 Q54 70.4 50 71.3 L57.8 71.9 L52.3 72.6
+            Q51.7 76.5 47.4 80 Q48.4 76.7 48 71.4 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M25.7 41.4 C50.5 28.4 68.4 30.4 74 46.6 C65 30.7 50 30.6 25.7 41.4 Z
+            M55 31.7 Q59.2 28.6 63.2 27.5 Q59 29 56 32 Z M73.6 42.6 Q78 44.2 81.2 49.1 Q78 45 74.5 44.2 Z
+            M66.5 47.8 Q73 50.1 74.8 59.8 Q72.2 52.1 66.5 47.8 Z
+            M39.7 60.6 Q47 61.9 53.2 69 Q46 62.8 39.7 60.6 Z
+            M25.7 41.4 C46 43.7 41 37.9 61.8 47.2 L61.2 49.6 L67.7 53.9
+            Q71.3 65.8 58.7 71.5 Q71.5 68 69.6 55.1 C76.1 65.9 61.7 73 51.6 72.3
+            C65 69.5 64.4 54.5 52 52.6 L56.3 49.7 Q49 53.1 39.3 52.9 Q46.5 52.4 49.2 50.1
+            C48.2 42.4 45.4 43.9 35.6 47.9 Q28 44.9 25.7 41.4 Z
+            M37.2 48.5 L39.6 47.6 L39.6 50 Z M40.8 47 L43.3 46.2 L43.2 48.7 Z M44.5 45.8 L46.9 45.2 L46.5 47.3 Z
+            M40.8 51.6 L40.5 49.8 L42.9 50.8 Z M44.4 50.3 L43.9 48.2 L46.4 49.1 Z M47.9 48.4 L47.5 46.3 L49.2 47 Z" />
+    <path
+        android:fillColor="#08080B"
+        android:pathData="M33 43.7 Q33 42.6 37 43 Q34 45 33 43.7 Z
+            M37.8 40.2 C41 40.4 43 35.8 46.4 37.5 L44.6 38 Q44.7 42.3 41.1 40.2 Z
+            M52.4 36.7 Q56.8 40.1 52.5 47.8 Q54.6 40.1 52.4 36.7 Z
+            M56.3 37.8 Q60.7 41.1 55.6 48.3 Q58.3 41.3 56.3 37.8 Z
+            M60.2 39 Q64.3 42.3 59 48.8 Q61.7 42.4 60.2 39 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M42.2 39.6 Q44 41 43.4 38.4 Z" />
+</vector>

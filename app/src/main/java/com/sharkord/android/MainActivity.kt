@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.sharkord.android.ui.navigation.AppNavigation
 import com.sharkord.android.ui.theme.SharkordTheme
 
@@ -51,6 +52,7 @@ class MainActivity : FragmentActivity() {
     }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         com.sharkord.android.data.network.SharkordClient.initialize(applicationContext)
         enableEdgeToEdge()
