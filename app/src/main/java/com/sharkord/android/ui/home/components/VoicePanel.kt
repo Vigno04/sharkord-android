@@ -37,7 +37,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
-import android.hardware.SensorManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.runtime.DisposableEffect
@@ -150,7 +149,7 @@ val colors = SharkordTheme.colors
     DisposableEffect(isConnected) {
         if (!isConnected) return@DisposableEffect onDispose {}
 
-        val sensorManager = requireNotNull(context.getSystemService<SensorManager>())
+        val sensorManager = requireNotNull(context.getSystemService<android.hardware.SensorManager>())
         val proximitySensor = sensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
 
         if (proximitySensor == null) {
@@ -163,7 +162,7 @@ val colors = SharkordTheme.colors
             }
             override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
         }
-        sensorManager.registerListener(listener, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL)
+        sensorManager.registerListener(listener, proximitySensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
         onDispose {
             sensorManager.unregisterListener(listener)
         }

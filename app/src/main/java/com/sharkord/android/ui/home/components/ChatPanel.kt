@@ -734,7 +734,7 @@ fun ChatPanel(
                                             )
                                         )
                                     }
-                                    android.widget.Toast.makeText(context, R.string.chat_linkCopied, android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, com.sharkord.android.R.string.chat_linkCopied, android.widget.Toast.LENGTH_SHORT).show()
                                     showLinkMenuUrl = null
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),

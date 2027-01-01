@@ -1,6 +1,5 @@
 package com.sharkord.android.ui.home.components.chat
 
-import com.sharkord.android.R
 import com.sharkord.android.ui.components.CameraAvailability
 import com.sharkord.android.ui.components.rememberCameraAvailability
 import com.sharkord.android.ui.theme.SharkordTheme
@@ -74,7 +73,7 @@ fun CameraCaptureScreen(
     }
     if (!cameras.hasCamera) {
         LaunchedEffect(Unit) {
-            Toast.makeText(context, R.string.camera_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.sharkord.android.R.string.camera_unavailable, Toast.LENGTH_SHORT).show()
             onClose()
         }
         return
@@ -234,7 +233,7 @@ private fun CameraPreviewContent(
         if (boundCamera == null) {
             if (cameraFailed) {
                 Text(
-                    text = stringResource(R.string.camera_unavailable),
+                    text = stringResource(com.sharkord.android.R.string.camera_unavailable),
                     color = Color.White,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -283,7 +282,7 @@ private fun CameraPreviewContent(
                                 activeRecording?.stop()
                             } else {
                                 // Take Photo
-                                val mirror = lensFacing == CameraSelector.LENS_FACING_FRONT
+                                val mirror = lensFacing == androidx.camera.core.CameraSelector.LENS_FACING_FRONT
                                 imageCapture.targetRotation = previewView.display?.rotation ?: android.view.Surface.ROTATION_0
                                 imageCapture.takePicture(
                                     ContextCompat.getMainExecutor(context),

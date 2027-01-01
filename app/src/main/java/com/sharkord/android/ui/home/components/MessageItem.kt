@@ -2,7 +2,6 @@ package com.sharkord.android.ui.home.components
 
 import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
-import android.content.ClipboardManager
 import android.media.MediaPlayer
  import android.net.Uri
 import android.util.Log
@@ -954,7 +953,7 @@ fun MessageItem(
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(codeBlockBgColor.copy(alpha = 0.85f))
                                                 .clickable {
-                                                    val clipboard = requireNotNull(context.getSystemService<ClipboardManager>())
+                                                    val clipboard = requireNotNull(context.getSystemService<android.content.ClipboardManager>())
                                                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("code", block.code))
                                                     copied = true
                                                 },

@@ -1,6 +1,5 @@
 package com.sharkord.android.ui.home
 
-import android.app.DownloadManager
 import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
@@ -583,15 +582,15 @@ class ChatViewModel : ViewModel() {
         if (file.name == null) return
         try {
             val url = SharkordClient.getFileUrl(file) ?: return
-            val request = DownloadManager.Request(url.toUri())
+            val request = android.app.DownloadManager.Request(url.toUri())
                 .setTitle(file.displayName)
                 .setDescription("Downloading file from Sharkord")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, file.displayName)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
             
-            val downloadManager = requireNotNull(context.getSystemService<DownloadManager>())
+            val downloadManager = requireNotNull(context.getSystemService<android.app.DownloadManager>())
             downloadManager.enqueue(request)
             
             android.widget.Toast.makeText(context, context.getString(R.string.chat_downloadStarted, file.displayName), android.widget.Toast.LENGTH_SHORT).show()

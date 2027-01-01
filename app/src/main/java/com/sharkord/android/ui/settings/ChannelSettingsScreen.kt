@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sharkord.android.R
-import com.sharkord.android.data.model.ChannelPermission
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -368,7 +367,7 @@ fun PermissionsTabContent(
             }
             
             SettingsSection(title = stringResource(R.string.settings_editPermissionsFor, selectedName.uppercase()), cardColor = cardColor, foregroundText = foregroundText) {
-                ChannelPermission.entries.forEach { permission ->
+                com.sharkord.android.data.model.ChannelPermission.entries.forEach { permission ->
                     val isAllowed = currentPermissionsMap[permission.value] == true
                     val permissionLabel = stringResource(permission.nameId)
                     val permissionDesc = stringResource(permission.descriptionId)
