@@ -575,12 +575,36 @@ enum class ChannelPermission(
     @StringRes val nameId: Int,
     @StringRes val descriptionId: Int
 ) {
-    VIEW_CHANNEL("VIEW_CHANNEL", R.string.permissions_channel_VIEW_CHANNEL, R.string.permissions_channelDescriptions_VIEW_CHANNEL),
-    SEND_MESSAGES("SEND_MESSAGES", R.string.permissions_channel_SEND_MESSAGES, R.string.permissions_channelDescriptions_SEND_MESSAGES),
-    JOIN("JOIN", R.string.permissions_channel_JOIN, R.string.permissions_channelDescriptions_JOIN),
-    SPEAK("SPEAK", R.string.permissions_channel_SPEAK, R.string.permissions_channelDescriptions_SPEAK),
-    SHARE_SCREEN("SHARE_SCREEN", R.string.permissions_channel_SHARE_SCREEN, R.string.permissions_channelDescriptions_SHARE_SCREEN),
-    WEBCAM("WEBCAM", R.string.permissions_channel_WEBCAM, R.string.permissions_channelDescriptions_WEBCAM)
+    VIEW_CHANNEL(
+        value = "VIEW_CHANNEL",
+        nameId = R.string.permissions_channel_VIEW_CHANNEL,
+        descriptionId = R.string.permissions_channelDescriptions_VIEW_CHANNEL
+    ),
+    SEND_MESSAGES(
+        value = "SEND_MESSAGES",
+        nameId = R.string.permissions_channel_SEND_MESSAGES,
+        descriptionId = R.string.permissions_channelDescriptions_SEND_MESSAGES
+    ),
+    JOIN(
+        value = "JOIN",
+        nameId = R.string.permissions_channel_JOIN,
+        descriptionId = R.string.permissions_channelDescriptions_JOIN
+    ),
+    SPEAK(
+        value = "SPEAK",
+        nameId = R.string.permissions_channel_SPEAK,
+        descriptionId = R.string.permissions_channelDescriptions_SPEAK
+    ),
+    SHARE_SCREEN(
+        value = "SHARE_SCREEN",
+        nameId = R.string.permissions_channel_SHARE_SCREEN,
+        descriptionId = R.string.permissions_channelDescriptions_SHARE_SCREEN
+    ),
+    WEBCAM(
+        value = "WEBCAM",
+        nameId = R.string.permissions_channel_WEBCAM,
+        descriptionId = R.string.permissions_channelDescriptions_WEBCAM
+    )
 }
 
 data class ChannelRolePermission(

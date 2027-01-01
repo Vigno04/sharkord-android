@@ -37,7 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
-import android.content.Context
+import android.hardware.SensorManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.runtime.DisposableEffect
@@ -65,6 +65,7 @@ import com.sharkord.android.ui.theme.SharkordColors
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.core.content.getSystemService
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("ModifierParameter")
 @Composable
@@ -99,7 +100,7 @@ val colors = SharkordTheme.colors
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    val mediaProjectionManager = remember { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
+    val mediaProjectionManager = remember { requireNotNull(context.getSystemService<MediaProjectionManager>()) }
     val screenShareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -149,7 +150,7 @@ val colors = SharkordTheme.colors
     DisposableEffect(isConnected) {
         if (!isConnected) return@DisposableEffect onDispose {}
 
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val sensorManager = requireNotNull(context.getSystemService<SensorManager>())
         val proximitySensor = sensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
 
         if (proximitySensor == null) {
@@ -162,7 +163,7 @@ val colors = SharkordTheme.colors
             }
             override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
         }
-        sensorManager.registerListener(listener, proximitySensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+        sensorManager.registerListener(listener, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL)
         onDispose {
             sensorManager.unregisterListener(listener)
         }
@@ -171,7 +172,7 @@ val colors = SharkordTheme.colors
     var availableOutputs by remember { mutableStateOf<List<AudioDeviceInfo>>(emptyList()) }
     var availableInputs by remember { mutableStateOf<List<AudioDeviceInfo>>(emptyList()) }
 
-    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val audioManager = remember { requireNotNull(context.getSystemService<AudioManager>()) }
 
     DisposableEffect(audioManager) {
         val callback = object : android.media.AudioDeviceCallback() {

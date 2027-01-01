@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -1078,7 +1080,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
 
     var isBatteryOptimized by remember { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        val powerManager = requireNotNull(context.getSystemService<PowerManager>())
         isBatteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
 

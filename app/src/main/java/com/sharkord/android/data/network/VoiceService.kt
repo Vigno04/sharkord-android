@@ -17,11 +17,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import android.content.Context
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LifecycleOwner
@@ -243,7 +243,7 @@ class VoiceService : Service() {
         SharkordClient.voiceEngine.setSoundEnabled(!soundMuted)
         
         // update notification
-        val manager = getSystemService(NotificationManager::class.java)
+        val manager = getSystemService<NotificationManager>()
         manager?.notify(NOTIFICATION_ID, buildNotification())
 
         // notify server
@@ -322,7 +322,7 @@ class VoiceService : Service() {
             "Voice Service Channel",
             NotificationManager.IMPORTANCE_LOW
         )
-        val manager = getSystemService(NotificationManager::class.java)
+        val manager = getSystemService<NotificationManager>()
         manager?.createNotificationChannel(serviceChannel)
     }
 
@@ -334,7 +334,7 @@ class VoiceService : Service() {
 
         if (composeView != null) return // Already showing
 
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        windowManager = requireNotNull(getSystemService<WindowManager>())
         
         val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         

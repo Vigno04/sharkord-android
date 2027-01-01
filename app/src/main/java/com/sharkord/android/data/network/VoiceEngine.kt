@@ -3,6 +3,7 @@ package com.sharkord.android.data.network
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.core.content.getSystemService
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.sharkord.android.data.model.StreamKind
@@ -188,7 +189,7 @@ class VoiceEngine(private val application: Application, private val webSocketMan
         peerConnectionFactory = buildPeerConnectionFactory()
         videoEngine.refreshSettings()
 
-        val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val audioManager = requireNotNull(application.getSystemService<AudioManager>())
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -876,7 +877,7 @@ class VoiceEngine(private val application: Application, private val webSocketMan
         }
 
         // release audio focus
-        val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val audioManager = requireNotNull(application.getSystemService<AudioManager>())
         audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
         audioFocusRequest = null
 

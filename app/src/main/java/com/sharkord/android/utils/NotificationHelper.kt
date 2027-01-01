@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.getSystemService
 import com.sharkord.android.MainActivity
 import com.sharkord.android.R
 
@@ -25,8 +26,7 @@ object NotificationHelper {
         val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, importance).apply {
             description = CHANNEL_DESC
         }
-        val notificationManager: NotificationManager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager = requireNotNull(context.getSystemService<NotificationManager>())
         notificationManager.createNotificationChannel(channel)
     }
 

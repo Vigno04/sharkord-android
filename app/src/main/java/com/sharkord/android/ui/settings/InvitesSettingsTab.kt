@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.settings
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.getSystemService
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.Invite
@@ -39,7 +41,7 @@ fun ServerInvitesTab(
     var showCreateDialog by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboardManager = remember {
-        context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        requireNotNull(context.getSystemService<ClipboardManager>())
     }
 
     if (showCreateDialog) {

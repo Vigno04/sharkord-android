@@ -1,11 +1,11 @@
 package com.sharkord.android.data.network
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
-import com.sharkord.android.SharkordApplication
 import com.sharkord.android.data.session.SessionManager
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -151,14 +151,18 @@ object SharkordClient {
         pendingAfterProxyAuth = null
     }
 
-    // initializes the client with an Android Context (required for SessionManager)
-    // call this once from Application.onCreate() or the first Activity
+    /**
+     * Initializes all client services with the same application on the first call.
+     * @param context The application itself or a context that provides it.
+     */
     fun initialize(context: Context) {
         if (this::applicationContext.isInitialized) return
-        applicationContext = context.applicationContext
-        session = SessionManager(applicationContext)
-        voiceEngine = VoiceEngine(SharkordApplication.instance, webSocket)
-        com.sharkord.android.utils.NotificationHelper.createNotificationChannel(applicationContext)
+        val application = if (context is Application) context else context.applicationContext
+        require(application is Application) { "SharkordClient requires an Application context" }
+        applicationContext = application
+        session = SessionManager(application)
+        voiceEngine = VoiceEngine(application, webSocket)
+        com.sharkord.android.utils.NotificationHelper.createNotificationChannel(application)
     }
 
     // clears all in-memory state. Call on logout

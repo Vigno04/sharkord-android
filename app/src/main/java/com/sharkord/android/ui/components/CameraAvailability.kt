@@ -7,6 +7,7 @@ import androidx.camera.core.CameraSelector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.getSystemService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,7 +39,7 @@ internal fun rememberCameraAvailability(): CameraAvailability? {
     val context = LocalContext.current
     return produceState<CameraAvailability?>(null, context) {
         value = withContext(Dispatchers.IO) {
-            val manager = context.getSystemService(CameraManager::class.java) ?: return@withContext CameraAvailability.None
+            val manager = context.getSystemService<CameraManager>() ?: return@withContext CameraAvailability.None
             val ids = try {
                 manager.cameraIdList
             } catch (e: Exception) {

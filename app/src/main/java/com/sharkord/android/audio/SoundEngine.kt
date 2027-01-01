@@ -607,8 +607,7 @@ object SoundEngine {
 
             try {
                 val context = com.sharkord.android.data.network.SharkordClient.applicationContext
-                val audioManager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
-                
+
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -629,7 +628,7 @@ object SoundEngine {
 
                 // vibrate
                 try {
-                    com.sharkord.android.data.network.SharkordClient.applicationContext.vibrateBriefly()
+                    context.vibrateBriefly()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }

@@ -1,5 +1,8 @@
 package com.sharkord.android.ui.home.components
 
+import android.hardware.SensorManager
+import android.media.AudioManager
+import android.os.PowerManager
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -217,13 +221,13 @@ fun AudioPlayer(
         }
     }
 
-    val sensorManager = remember { context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager }
-    val audioManager = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
-    val powerManager = remember { context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager }
+    val sensorManager = remember { requireNotNull(context.getSystemService<SensorManager>()) }
+    val audioManager = remember { requireNotNull(context.getSystemService<AudioManager>()) }
+    val powerManager = remember { requireNotNull(context.getSystemService<PowerManager>()) }
     val proximitySensor = remember { sensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY) }
 
     val wakeLock = remember {
-        powerManager.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Sharkord:AudioPlayerProximity")
+        powerManager.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Sharkord:AudioPlayerProximity")
     }
 
     var isNear by remember { mutableStateOf(false) }
@@ -245,7 +249,7 @@ fun AudioPlayer(
                     if (isNear != near) {
                         isNear = near
                         if (near) {
-                            audioManager.mode = android.media.AudioManager.MODE_IN_COMMUNICATION
+                            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                                 val earpiece = audioManager.availableCommunicationDevices.firstOrNull {
                                     it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
@@ -259,7 +263,7 @@ fun AudioPlayer(
                             @Suppress("DEPRECATION")
                             audioManager.isSpeakerphoneOn = false
                         } else {
-                            audioManager.mode = android.media.AudioManager.MODE_NORMAL
+                            audioManager.mode = AudioManager.MODE_NORMAL
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                                 audioManager.clearCommunicationDevice()
                             }
@@ -278,7 +282,7 @@ fun AudioPlayer(
     if (isPlaying) {
         DisposableEffect(Unit) {
             proximitySensor?.let {
-                sensorManager.registerListener(sensorEventListener, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+                sensorManager.registerListener(sensorEventListener, it, SensorManager.SENSOR_DELAY_NORMAL)
             }
             try {
                 wakeLock.takeIf { !it.isHeld }?.acquire()
@@ -294,7 +298,7 @@ fun AudioPlayer(
                     Log.e("AudioPlayer", "WakeLock release failed", e)
                 }
                 if (isNear) {
-                    audioManager.mode = android.media.AudioManager.MODE_NORMAL
+                    audioManager.mode = AudioManager.MODE_NORMAL
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                         audioManager.clearCommunicationDevice()
                     }
