@@ -390,6 +390,8 @@ internal fun CustomVideoPlayer(
 
         AndroidView(
             factory = { ctx ->
+                // AndroidView's factory provides no parent. Compose sizes the PlayerView with fillMaxSize().
+                @Suppress("InflateParams")
                 val view = android.view.LayoutInflater.from(ctx)
                     .inflate(com.sharkord.android.R.layout.view_custom_player, null, false) as PlayerView
                 view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
