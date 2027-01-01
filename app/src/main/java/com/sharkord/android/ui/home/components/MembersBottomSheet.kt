@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,7 +61,7 @@ fun MembersBottomSheet(
         contentColor = primaryText,
         modifier = Modifier // Removed fillMaxHeight to prevent detaching from bottom
     ) {
-        val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+        val screenHeight = LocalWindowInfo.current.containerDpSize.height
         Column(
             modifier = Modifier
                 .fillMaxWidth()

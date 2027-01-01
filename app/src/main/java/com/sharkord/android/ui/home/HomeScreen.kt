@@ -36,9 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -134,13 +134,13 @@ fun HomeScreen(
                     val sharedTransitionScope = this
                     val data = uiState.serverData!!
 
-                val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+                val windowInfo = LocalWindowInfo.current
+                val screenWidthPx = windowInfo.containerSize.width.toFloat()
+                val screenWidthDp = windowInfo.containerDpSize.width
                 val density = LocalDensity.current
-                val screenWidthPx = remember(screenWidthDp) { with(density) { screenWidthDp.toPx() } }
                 
                 val isTablet = screenWidthDp >= 600.dp
                 val leftPaneWidthDp = 320.dp
-                val halfScreenWidthDp = screenWidthDp / 2
                 val splitOffset = if (isTablet) -screenWidthPx + with(density) { leftPaneWidthDp.toPx() } else -screenWidthPx
                 
                 // track dynamic swipe-to-dismiss offset of the Channels List in pixels
@@ -236,7 +236,7 @@ fun HomeScreen(
                     viewModel.setPanel(HomePanel.DMS_LIST)
                 }
 
-                LaunchedEffect(screenWidthPx, isTablet, uiState.activePanel, uiState.isChatFullScreen) {
+                LaunchedEffect(screenWidthPx, splitOffset, isTablet, uiState.activePanel, uiState.isChatFullScreen) {
                     val targetOffset = if (uiState.activePanel in listOf(HomePanel.SERVER_LIST, HomePanel.DMS_LIST)) {
                         0f
                     } else if (isTablet && !uiState.isChatFullScreen) {
@@ -730,7 +730,7 @@ fun HomeScreen(
                                             Modifier.offset(x = chatOffsetDp).width(chatWidthDp).fillMaxHeight()
                                         } else Modifier.fillMaxSize()
                                     )
-                                    .pointerInput(uiState.activePanel, isTablet) {
+                                    .pointerInput(uiState.activePanel, screenWidthPx, splitOffset, isTablet) {
                                         if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
                                             val offset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
                                             var startOffset = offset.value
@@ -813,7 +813,7 @@ fun HomeScreen(
                                         strokeWidth = strokeWidth
                                     )
                                 }
-                                .pointerInput(uiState.activePanel, isTablet, isCurrentDmChannelVoice) {
+                                .pointerInput(uiState.activePanel, screenWidthPx, splitOffset, isTablet, isCurrentDmChannelVoice) {
                                     if (uiState.activePanel == HomePanel.DMS_LIST || (isTablet && uiState.activePanel == HomePanel.DM_CHAT && !isCurrentDmChannelVoice)) {
                                         var totalDrag = 0f
                                         detectHorizontalDragGestures(
@@ -889,7 +889,7 @@ fun HomeScreen(
                                     strokeWidth = strokeWidth
                                 )
                             }
-                            .pointerInput(uiState.activePanel, isTablet, isCurrentServerChannelVoice) {
+                            .pointerInput(uiState.activePanel, screenWidthPx, splitOffset, isTablet, isCurrentServerChannelVoice) {
                                 if (uiState.activePanel == HomePanel.SERVER_LIST || (isTablet && uiState.activePanel == HomePanel.SERVER_CHAT && !isCurrentServerChannelVoice)) {
                                     var totalDrag = 0f
                                     detectHorizontalDragGestures(
