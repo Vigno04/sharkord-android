@@ -398,9 +398,9 @@ fun HomeScreen(
                             }
                             
                             val cameraPermissionLauncher = rememberLauncherForActivityResult(
-                                ActivityResultContracts.RequestMultiplePermissions()
-                            ) { results ->
-                                if (results[Manifest.permission.CAMERA] == true) {
+                                ActivityResultContracts.RequestPermission()
+                            ) { granted ->
+                                if (granted && !voiceUiState.cameraEnabled) {
                                     voiceViewModel.toggleCamera(context)
                                 }
                             }
@@ -562,13 +562,13 @@ fun HomeScreen(
                                             voiceViewModel.toggleDeafen(activeChannelId, isMuted, isDeafened)
                                         },
                                         onToggleCameraClick = {
-                                            val neededPermissions = mutableListOf(Manifest.permission.CAMERA)
-                                            val toRequest = neededPermissions.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
-                                            
-                                            if (toRequest.isEmpty()) {
+                                            // VoicePanel offers enable only when a camera exists. Disabling never needs a grant.
+                                            if (voiceUiState.cameraEnabled ||
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                            ) {
                                                 voiceViewModel.toggleCamera(context)
                                             } else {
-                                                cameraPermissionLauncher.launch(toRequest.toTypedArray())
+                                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                                             }
                                         },
                                         onToggleScreenShareClick = { enabled, intent ->

@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Role
@@ -233,31 +232,14 @@ fun ServerGeneralTab(
     val context = LocalContext.current
     
     var showAvatarPicker by remember { mutableStateOf(false) }
-    var cameraUri by remember { mutableStateOf<Uri?>(null) }
     
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let {
-            viewModel.uploadServerLogo(context, it)
-            showAvatarPicker = false
-        }
+    fun uploadImage(uri: Uri) {
+        viewModel.uploadServerLogo(context, uri)
+        showAvatarPicker = false
     }
-    
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success && cameraUri != null) {
-            viewModel.uploadServerLogo(context, cameraUri!!)
-            showAvatarPicker = false
-        }
-    }
-    
-    fun openCamera() {
-        val file = createImageFile(context)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        cameraUri = uri
-        cameraLauncher.launch(uri)
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { uploadImage(it) }
     }
 
     if (showAvatarPicker) {
@@ -268,14 +250,7 @@ fun ServerGeneralTab(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.settings_updateServerLogo), color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { openCamera() }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = primaryText)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(R.string.settings_takePhoto), color = primaryText)
-                }
+                TakePhotoOption(primaryText, ::uploadImage)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { galleryLauncher.launch("image/*") }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically

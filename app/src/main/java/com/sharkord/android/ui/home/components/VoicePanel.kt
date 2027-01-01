@@ -1,5 +1,7 @@
 package com.sharkord.android.ui.home.components
 
+import com.sharkord.android.ui.components.CameraAvailability
+import com.sharkord.android.ui.components.rememberCameraAvailability
 import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.animation.core.animateDpAsState
@@ -93,6 +95,7 @@ fun VoicePanel(
 ) {
 val colors = SharkordTheme.colors
     val context = LocalContext.current
+    val cameras = rememberCameraAvailability() ?: CameraAvailability.None
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -483,7 +486,7 @@ val colors = SharkordTheme.colors
             }
             }
 
-            if (cameraEnabled) {
+            if (cameraEnabled && cameras.canSwitch) {
                 IconButton(onClick = onSwitchCameraClick) {
                     Icon(
                         Icons.Default.FlipCameraAndroid,
@@ -638,15 +641,16 @@ val colors = SharkordTheme.colors
                             )
                         }
 
-                        // camera Toggle
-                        FloatingActionButton(
-                            onClick = onToggleCameraClick,
-                            containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
-                            contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
-                            shape = CircleShape,
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                        if (cameras.hasCamera || cameraEnabled) {
+                            FloatingActionButton(
+                                onClick = onToggleCameraClick,
+                                containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
+                                contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
+                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                            }
                         }
 
                         // screen share Toggle
@@ -939,7 +943,7 @@ val colors = SharkordTheme.colors
             }
             }
 
-            if (cameraEnabled) {
+            if (cameraEnabled && cameras.canSwitch) {
                 IconButton(onClick = onSwitchCameraClick) {
                     Icon(
                         Icons.Default.FlipCameraAndroid,
@@ -1091,15 +1095,16 @@ val colors = SharkordTheme.colors
                             )
                         }
 
-                        // camera Toggle
-                        FloatingActionButton(
-                            onClick = onToggleCameraClick,
-                            containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
-                            contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
-                            shape = CircleShape,
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                        if (cameras.hasCamera || cameraEnabled) {
+                            FloatingActionButton(
+                                onClick = onToggleCameraClick,
+                                containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
+                                contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
+                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                            }
                         }
 
                         // screen share Toggle

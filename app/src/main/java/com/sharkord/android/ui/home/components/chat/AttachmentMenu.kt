@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components.chat
 
+import com.sharkord.android.ui.components.rememberCameraAvailability
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,12 +39,14 @@ fun AttachmentMenu(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AttachmentMenuItem(
-            icon = Icons.Default.CameraAlt,
-            label = "Camera",
-            onClick = onCameraClick,
-            color = Color(0xFFE91E63)
-        )
+        if (rememberCameraAvailability()?.hasCamera == true) {
+            AttachmentMenuItem(
+                icon = Icons.Default.CameraAlt,
+                label = "Camera",
+                onClick = onCameraClick,
+                color = Color(0xFFE91E63)
+            )
+        }
         AttachmentMenuItem(
             icon = Icons.Default.PhotoLibrary,
             label = "Gallery",

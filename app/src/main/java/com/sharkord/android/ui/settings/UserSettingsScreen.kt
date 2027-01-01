@@ -1,12 +1,12 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.components.CameraAvailability
+import com.sharkord.android.ui.components.rememberCameraAvailability
 import com.sharkord.android.ui.components.rememberCopyRecoveryCode
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import com.sharkord.android.ui.theme.SharkordTheme
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import androidx.core.content.FileProvider
 import com.sharkord.android.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.pager.HorizontalPager
@@ -48,10 +47,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.foundation.Image
 import com.sharkord.android.data.network.SharkordClient
 import kotlinx.coroutines.launch
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import org.webrtc.Camera1Enumerator
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraEnumerator
@@ -233,17 +228,6 @@ fun UserSettingsScreen(
     }
 }
 
-// helper for temporary file creation
-fun createImageFile(context: Context): File {
-    val timeStamp: String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-    val storageDir: File? = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
-    return File.createTempFile(
-        "JPEG_${timeStamp}_",
-        ".jpg",
-        storageDir
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileTabContent(
@@ -262,41 +246,19 @@ fun ProfileTabContent(
     
     var showAvatarPicker by remember { mutableStateOf(false) }
     var showBannerPicker by remember { mutableStateOf(false) }
-    var cameraUri by remember { mutableStateOf<Uri?>(null) }
     
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let {
-            if (showAvatarPicker) {
-                viewModel.uploadAvatar(context, it)
-                showAvatarPicker = false
-            } else if (showBannerPicker) {
-                viewModel.uploadBanner(context, it)
-                showBannerPicker = false
-            }
+    fun uploadImage(uri: Uri) {
+        if (showAvatarPicker) {
+            viewModel.uploadAvatar(context, uri)
+            showAvatarPicker = false
+        } else if (showBannerPicker) {
+            viewModel.uploadBanner(context, uri)
+            showBannerPicker = false
         }
     }
-    
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success && cameraUri != null) {
-            if (showAvatarPicker) {
-                viewModel.uploadAvatar(context, cameraUri!!)
-                showAvatarPicker = false
-            } else if (showBannerPicker) {
-                viewModel.uploadBanner(context, cameraUri!!)
-                showBannerPicker = false
-            }
-        }
-    }
-    
-    fun openCamera() {
-        val file = createImageFile(context)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        cameraUri = uri
-        cameraLauncher.launch(uri)
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { uploadImage(it) }
     }
 
     if (showAvatarPicker || showBannerPicker) {
@@ -310,14 +272,7 @@ fun ProfileTabContent(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(if (showAvatarPicker) "Update Avatar" else "Update Banner", color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { openCamera() }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = primaryText)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(R.string.settings_takePhoto), color = primaryText)
-                }
+                TakePhotoOption(primaryText, ::uploadImage)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { galleryLauncher.launch("image/*") }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -606,10 +561,12 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
             listOf(60, 30, 15)
         }
     }
+    val cameras = rememberCameraAvailability() ?: CameraAvailability.None
     var availableFrontFormats by remember { mutableStateOf<List<String>>(emptyList()) }
     var availableBackFormats by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(cameras) {
+        if (!cameras.hasCamera) return@LaunchedEffect
         try {
             val enumerator: CameraEnumerator = if (Camera2Enumerator.isSupported(context)) {
                 Camera2Enumerator(context)
@@ -653,10 +610,10 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
             e.printStackTrace()
         }
         
-        if (availableFrontFormats.isEmpty()) {
+        if (cameras.front && availableFrontFormats.isEmpty()) {
             availableFrontFormats = listOf("1280x720 @ 30fps")
         }
-        if (availableBackFormats.isEmpty()) {
+        if (cameras.back && availableBackFormats.isEmpty()) {
             availableBackFormats = listOf("1280x720 @ 30fps")
         }
     }
@@ -736,105 +693,111 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
     Spacer(modifier = Modifier.height(16.dp))
 
     SettingsSection(title = stringResource(com.sharkord.android.R.string.settings_videoSettingsGroup), cardColor = cardColor, foregroundText = foregroundText) {
-        ExposedDropdownMenuBox(
-            expanded = expandedCamera,
-            onExpandedChange = { expandedCamera = !expandedCamera },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedTextField(
-                value = defaultCamera,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.settings_defaultCamera)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCamera) },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+        if (cameras.canSwitch) {
+            ExposedDropdownMenuBox(
+                expanded = expandedCamera,
+                onExpandedChange = { expandedCamera = !expandedCamera },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = defaultCamera,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_defaultCamera)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCamera) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                    )
                 )
-            )
-            ExposedDropdownMenu(expanded = expandedCamera, onDismissRequest = { expandedCamera = false }) {
-                listOf("Front", "Back").forEach { cam ->
-                    DropdownMenuItem(text = { Text(cam) }, onClick = { viewModel.saveDefaultCamera(cam); expandedCamera = false })
+                ExposedDropdownMenu(expanded = expandedCamera, onDismissRequest = { expandedCamera = false }) {
+                    listOf("Front", "Back").forEach { cam ->
+                        DropdownMenuItem(text = { Text(cam) }, onClick = { viewModel.saveDefaultCamera(cam); expandedCamera = false })
+                    }
                 }
             }
-        }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(stringResource(R.string.settings_frontCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        ExposedDropdownMenuBox(
-            expanded = expandedFrontVideoResolution,
-            onExpandedChange = { expandedFrontVideoResolution = !expandedFrontVideoResolution },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedTextField(
-                value = "$frontVideoResolution @ ${frontVideoFps}fps",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFrontVideoResolution) },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
-                )
-            )
-            ExposedDropdownMenu(expanded = expandedFrontVideoResolution, onDismissRequest = { expandedFrontVideoResolution = false }) {
-                availableFrontFormats.forEach { formatStr ->
-                    DropdownMenuItem(text = { Text(formatStr) }, onClick = { 
-                        val parts = formatStr.split(" @ ")
-                        viewModel.saveFrontVideoResolution(parts[0])
-                        viewModel.saveFrontVideoFps(parts[1].replace("fps", "").trim().toInt())
-                        expandedFrontVideoResolution = false 
-                    })
-                }
-            }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(stringResource(R.string.settings_backCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        ExposedDropdownMenuBox(
-            expanded = expandedBackVideoResolution,
-            onExpandedChange = { expandedBackVideoResolution = !expandedBackVideoResolution },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedTextField(
-                value = "$backVideoResolution @ ${backVideoFps}fps",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBackVideoResolution) },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+        if (cameras.front) {
+            Text(stringResource(R.string.settings_frontCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            ExposedDropdownMenuBox(
+                expanded = expandedFrontVideoResolution,
+                onExpandedChange = { expandedFrontVideoResolution = !expandedFrontVideoResolution },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = "$frontVideoResolution @ ${frontVideoFps}fps",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFrontVideoResolution) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                    )
                 )
-            )
-            ExposedDropdownMenu(expanded = expandedBackVideoResolution, onDismissRequest = { expandedBackVideoResolution = false }) {
-                availableBackFormats.forEach { formatStr ->
-                    DropdownMenuItem(text = { Text(formatStr) }, onClick = { 
-                        val parts = formatStr.split(" @ ")
-                        viewModel.saveBackVideoResolution(parts[0])
-                        viewModel.saveBackVideoFps(parts[1].replace("fps", "").trim().toInt())
-                        expandedBackVideoResolution = false 
-                    })
+                ExposedDropdownMenu(expanded = expandedFrontVideoResolution, onDismissRequest = { expandedFrontVideoResolution = false }) {
+                    availableFrontFormats.forEach { formatStr ->
+                        DropdownMenuItem(text = { Text(formatStr) }, onClick = {
+                            val parts = formatStr.split(" @ ")
+                            viewModel.saveFrontVideoResolution(parts[0])
+                            viewModel.saveFrontVideoFps(parts[1].replace("fps", "").trim().toInt())
+                            expandedFrontVideoResolution = false
+                        })
+                    }
                 }
             }
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.settings_mirrorOwnVideoLabel), color = foregroundText, modifier = Modifier.weight(1f))
-            Switch(checked = mirrorFrontCamera, onCheckedChange = { viewModel.saveMirrorFrontCamera(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
-        }
-        
-        Spacer(modifier = Modifier.height(16.dp))
 
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+        if (cameras.back) {
+            Text(stringResource(R.string.settings_backCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            ExposedDropdownMenuBox(
+                expanded = expandedBackVideoResolution,
+                onExpandedChange = { expandedBackVideoResolution = !expandedBackVideoResolution },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = "$backVideoResolution @ ${backVideoFps}fps",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBackVideoResolution) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                    )
+                )
+                ExposedDropdownMenu(expanded = expandedBackVideoResolution, onDismissRequest = { expandedBackVideoResolution = false }) {
+                    availableBackFormats.forEach { formatStr ->
+                        DropdownMenuItem(text = { Text(formatStr) }, onClick = {
+                            val parts = formatStr.split(" @ ")
+                            viewModel.saveBackVideoResolution(parts[0])
+                            viewModel.saveBackVideoFps(parts[1].replace("fps", "").trim().toInt())
+                            expandedBackVideoResolution = false
+                        })
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+        if (cameras.front) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.settings_mirrorOwnVideoLabel), color = foregroundText, modifier = Modifier.weight(1f))
+                Switch(checked = mirrorFrontCamera, onCheckedChange = { viewModel.saveMirrorFrontCamera(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
         ExposedDropdownMenuBox(
             expanded = expandedVideoCodec,
             onExpandedChange = { expandedVideoCodec = !expandedVideoCodec },
