@@ -44,6 +44,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.media.projection.MediaProjectionManager
 import android.app.Activity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -110,7 +111,7 @@ val colors = SharkordTheme.colors
     var showInputDropdown by remember { mutableStateOf(false) }
     var selectedOutputDeviceId by remember { mutableStateOf<Int?>(null) }
     var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
-    var deviceListTrigger by remember { mutableStateOf(0) }
+    var deviceListTrigger by remember { mutableIntStateOf(0) }
     var isNear by remember { mutableStateOf(false) }
     var showReactionsMenu by remember { mutableStateOf(false) }
 

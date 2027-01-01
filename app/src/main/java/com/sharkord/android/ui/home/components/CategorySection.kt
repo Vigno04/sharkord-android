@@ -49,8 +49,8 @@ fun CategorySection(
     // local state for dragging
     var localChannels by remember(channels) { mutableStateOf(channels) }
     var draggedId by remember { mutableStateOf<Int?>(null) }
-    var dragOffset by remember { mutableStateOf(0f) }
-    var dragStartIndex by remember { mutableStateOf(-1) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var dragStartIndex by remember { mutableIntStateOf(-1) }
 
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         // HEADER

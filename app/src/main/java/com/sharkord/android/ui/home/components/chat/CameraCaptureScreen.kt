@@ -127,7 +127,7 @@ private fun CameraPreviewContent(
     var cameraControl by remember { mutableStateOf<CameraControl?>(null) }
     var cameraInfo by remember { mutableStateOf<CameraInfo?>(null) }
     
-    var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
 
     val cameraExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
 

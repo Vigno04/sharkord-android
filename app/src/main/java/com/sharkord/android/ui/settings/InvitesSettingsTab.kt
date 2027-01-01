@@ -51,7 +51,7 @@ fun ServerInvitesTab(
         var expirationExpanded by remember { mutableStateOf(false) }
         
         val expirations = listOf(R.string.settings_exp1Hour, R.string.settings_exp1Day, R.string.settings_exp7Days, R.string.settings_expNever)
-        var selectedExpiration by remember { mutableStateOf(R.string.settings_expNever) }
+        var selectedExpiration by remember { mutableIntStateOf(R.string.settings_expNever) }
         
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },

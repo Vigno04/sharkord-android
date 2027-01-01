@@ -34,7 +34,7 @@ fun ChannelSettingsScreen(
     val foregroundText = SharkordTheme.colors.foregroundText
     val accentColor = SharkordTheme.colors.accentColor
 
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf(R.string.settings_tabGeneral, R.string.settings_tabPermissions)
 
     Scaffold(
