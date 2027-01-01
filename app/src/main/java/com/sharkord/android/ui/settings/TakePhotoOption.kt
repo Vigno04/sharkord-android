@@ -29,15 +29,14 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Offers system camera capture for profile and server images when a lens is present.
+ * Register both result handlers in the settings tab so they can receive a pending
+ * result before the sheet is shown or the camera availability check completes.
  *
- * @param color Foreground color shared with the gallery option.
  * @param onCaptured Receives the temporary image URI after successful capture.
+ * @return Click handler that requests permission if needed and launches the system camera.
  */
 @Composable
-internal fun TakePhotoOption(color: Color, onCaptured: (Uri) -> Unit) {
-    if (rememberCameraAvailability()?.hasCamera != true) return
-
+internal fun rememberTakePhotoLauncher(onCaptured: (Uri) -> Unit): () -> Unit {
     val context = LocalContext.current
     var pendingUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val capture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -68,14 +67,26 @@ internal fun TakePhotoOption(color: Color, onCaptured: (Uri) -> Unit) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) launchCamera()
     }
+    return {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchCamera()
+        } else {
+            permission.launch(Manifest.permission.CAMERA)
+        }
+    }
+}
+
+/**
+ * Offers system camera capture when a lens is present.
+ *
+ * @param color Foreground color shared with the gallery option.
+ * @param onClick Click handler from [rememberTakePhotoLauncher].
+ */
+@Composable
+internal fun TakePhotoOption(color: Color, onClick: () -> Unit) {
+    if (rememberCameraAvailability()?.hasCamera != true) return
     Row(
-        modifier = Modifier.fillMaxWidth().clickable {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                launchCamera()
-            } else {
-                permission.launch(Manifest.permission.CAMERA)
-            }
-        }.padding(16.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Default.CameraAlt, contentDescription = null, tint = color)

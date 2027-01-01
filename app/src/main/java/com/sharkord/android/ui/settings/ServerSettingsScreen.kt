@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -231,26 +232,28 @@ fun ServerGeneralTab(
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     
-    var showAvatarPicker by remember { mutableStateOf(false) }
+    var showLogoPicker by rememberSaveable { mutableStateOf(false) }
     
     fun uploadImage(uri: Uri) {
+        if (!showLogoPicker) return
         viewModel.uploadServerLogo(context, uri)
-        showAvatarPicker = false
+        showLogoPicker = false
     }
 
+    val takePhoto = rememberTakePhotoLauncher(::uploadImage)
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { uploadImage(it) }
     }
 
-    if (showAvatarPicker) {
+    if (showLogoPicker) {
         ModalBottomSheet(
-            onDismissRequest = { showAvatarPicker = false },
+            onDismissRequest = { showLogoPicker = false },
             containerColor = cardColor
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.settings_updateServerLogo), color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(16.dp))
-                TakePhotoOption(primaryText, ::uploadImage)
+                TakePhotoOption(primaryText, takePhoto)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { galleryLauncher.launch("image/*") }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -281,7 +284,7 @@ fun ServerGeneralTab(
                         .size(80.dp)
                         .clip(CircleShape)
                         .background(SharkordTheme.colors.cardColor)
-                        .clickable { showAvatarPicker = true },
+                        .clickable { showLogoPicker = true },
                     contentAlignment = Alignment.Center
                 ) {
                     val logoUrl = SharkordClient.currentServerLogoUrl

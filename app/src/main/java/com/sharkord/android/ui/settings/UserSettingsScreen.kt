@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -230,6 +231,8 @@ fun UserSettingsScreen(
     }
 }
 
+private enum class ProfileImageTarget { AVATAR, BANNER }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileTabContent(
@@ -246,35 +249,31 @@ fun ProfileTabContent(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     
-    var showAvatarPicker by remember { mutableStateOf(false) }
-    var showBannerPicker by remember { mutableStateOf(false) }
+    var imageTarget by rememberSaveable { mutableStateOf<ProfileImageTarget?>(null) }
     
     fun uploadImage(uri: Uri) {
-        if (showAvatarPicker) {
-            viewModel.uploadAvatar(context, uri)
-            showAvatarPicker = false
-        } else if (showBannerPicker) {
-            viewModel.uploadBanner(context, uri)
-            showBannerPicker = false
+        when (imageTarget) {
+            ProfileImageTarget.AVATAR -> viewModel.uploadAvatar(context, uri)
+            ProfileImageTarget.BANNER -> viewModel.uploadBanner(context, uri)
+            null -> return
         }
+        imageTarget = null
     }
 
+    val takePhoto = rememberTakePhotoLauncher(::uploadImage)
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { uploadImage(it) }
     }
 
-    if (showAvatarPicker || showBannerPicker) {
+    imageTarget?.let { target ->
         ModalBottomSheet(
-            onDismissRequest = { 
-                showAvatarPicker = false
-                showBannerPicker = false
-            },
+            onDismissRequest = { imageTarget = null },
             containerColor = cardColor
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(if (showAvatarPicker) "Update Avatar" else "Update Banner", color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(if (target == ProfileImageTarget.AVATAR) "Update Avatar" else "Update Banner", color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(16.dp))
-                TakePhotoOption(primaryText, ::uploadImage)
+                TakePhotoOption(primaryText, takePhoto)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { galleryLauncher.launch("image/*") }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -296,7 +295,7 @@ fun ProfileTabContent(
                     .size(80.dp)
                     .clip(CircleShape)
                     .background(SharkordTheme.colors.cardColor)
-                    .clickable { showAvatarPicker = true },
+                    .clickable { imageTarget = ProfileImageTarget.AVATAR },
                 contentAlignment = Alignment.Center
             ) {
                 val avatarUrl = SharkordClient.getFileUrl(uiState.user?.avatar)
@@ -330,7 +329,7 @@ fun ProfileTabContent(
                         com.sharkord.android.utils.ColorUtils.parseColorOrNull(bannerColor) ?: SharkordTheme.colors.cardColor
                     )
                     .border(1.dp, SharkordTheme.colors.dividerColor, RoundedCornerShape(8.dp))
-                    .clickable { showBannerPicker = true },
+                    .clickable { imageTarget = ProfileImageTarget.BANNER },
                 contentAlignment = Alignment.Center
             ) {
                 val bannerUrl = SharkordClient.getFileUrl(uiState.user?.banner)
