@@ -216,13 +216,6 @@ fun AudioPlayer(
         }
     }
 
-    val formatTime = { ms: Long ->
-        val totalSeconds = (ms.coerceAtLeast(0L)) / 1000
-        val minutes = totalSeconds / 60
-        val seconds = totalSeconds % 60
-        String.format("%d:%02d", minutes, seconds)
-    }
-
     val sensorManager = remember { context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager }
     val audioManager = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
     val powerManager = remember { context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager }
@@ -384,10 +377,10 @@ fun AudioPlayer(
                 val timeText = when {
                     duration > 0L && (isPlaying || currentPosition > 0L || isSeeking) -> {
                         val shownMs = if (isSeeking) (seekFraction * duration).toLong() else currentPosition
-                        "${formatTime(shownMs)} / ${formatTime(duration)}"
+                        "${formatMediaTime(shownMs / 1000)} / ${formatMediaTime(duration / 1000)}"
                     }
-                    duration > 0L -> formatTime(duration)
-                    else -> "0:00"
+                    duration > 0L -> formatMediaTime(duration / 1000)
+                    else -> formatMediaTime(0)
                 }
                 Text(
                     text = timeText,

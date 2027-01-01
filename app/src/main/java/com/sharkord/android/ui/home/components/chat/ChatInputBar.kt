@@ -80,6 +80,7 @@ import com.sharkord.android.ui.components.rememberAsyncImagePainter
 import com.sharkord.android.ui.components.rememberAsyncImageState
 import com.sharkord.android.ui.home.ChatUiState
 import com.sharkord.android.ui.home.components.EmojiMapper
+import com.sharkord.android.ui.home.components.formatMediaTime
 import com.sharkord.android.utils.MessageHtmlUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1058,7 +1059,7 @@ fun ChatInputBar(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = String.format("%d:%02d", recordingTimer / 60, recordingTimer % 60),
+                    text = formatMediaTime(recordingTimer.toLong()),
                     color = textPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,

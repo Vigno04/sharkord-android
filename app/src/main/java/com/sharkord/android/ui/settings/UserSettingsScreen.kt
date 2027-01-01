@@ -1318,7 +1318,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
     val enableFloatingPip by viewModel.enableFloatingPip.collectAsState()
 
     val displaySize = if (maxDiskCacheMb >= 1024) {
-        String.format(java.util.Locale.US, "%.1f GB", maxDiskCacheMb / 1024f)
+        "%.1f GB".format(java.util.Locale.US, maxDiskCacheMb / 1024f)
     } else {
         "${maxDiskCacheMb} MB"
     }

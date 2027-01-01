@@ -328,13 +328,6 @@ internal fun CustomVideoPlayer(
         }
     }
 
-    val formatTime = { ms: Long ->
-        val totalSeconds = (ms.coerceAtLeast(0L)) / 1000
-        val minutes = totalSeconds / 60
-        val seconds = totalSeconds % 60
-        String.format("%d:%02d", minutes, seconds)
-    }
-
     val accentColor = SharkordTheme.colors.accentColor
     val displayedProgress = when {
         isSeeking -> seekFraction
@@ -524,7 +517,7 @@ internal fun CustomVideoPlayer(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = formatTime(shownMs),
+                                text = formatMediaTime(shownMs / 1000),
                                 color = Color.White,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
@@ -616,7 +609,7 @@ internal fun CustomVideoPlayer(
 
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = formatTime(duration),
+                                text = formatMediaTime(duration / 1000),
                                 color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp
                             )

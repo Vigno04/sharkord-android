@@ -541,8 +541,9 @@ private fun ModViewStorage(data: ModViewData) {
     Spacer(modifier = Modifier.height(12.dp))
     
     val unlimitedText = stringResource(R.string.common_unlimited)
-    val totalSpace = if (data.storage.quota == 0L) unlimitedText else formatBytes(data.storage.quota)
-    val usedSpaceStr = formatBytes(data.storage.usedStorage)
+    val locale = LocalLocale.current.platformLocale
+    val totalSpace = if (data.storage.quota == 0L) unlimitedText else formatBytes(data.storage.quota, locale)
+    val usedSpaceStr = formatBytes(data.storage.usedStorage, locale)
     
     Column(
         modifier = Modifier
@@ -684,16 +685,22 @@ private fun ModViewFiles(data: ModViewData) {
                         .padding(12.dp)
                 ) {
                     Text(file.name ?: stringResource(R.string.common_unknownFile), color = SharkordTheme.colors.foregroundText, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${formatBytes((file.size ?: 0).toLong())} • ${file.mimeType ?: stringResource(R.string.common_unknownType)}", color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f), fontSize = 12.sp)
+                    val size = formatBytes((file.size ?: 0).toLong(), LocalLocale.current.platformLocale)
+                    Text("$size • ${file.mimeType ?: stringResource(R.string.common_unknownType)}", color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f), fontSize = 12.sp)
                 }
             }
         }
     }
 }
 
-fun formatBytes(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
+/**
+ * Formats [bytes] using binary multiples of 1024.
+ *
+ * @param locale Locale for digits and the decimal separator.
+ */
+fun formatBytes(bytes: Long, locale: Locale): String {
+    if (bytes < 1024) return "%d B".format(locale, bytes)
     val exp = (Math.log(bytes.toDouble()) / Math.log(1024.0)).toInt()
     val pre = "KMGTPE"[exp - 1]
-    return String.format("%.1f %sB", bytes / Math.pow(1024.0, exp.toDouble()), pre)
+    return "%.1f %sB".format(locale, bytes / Math.pow(1024.0, exp.toDouble()), pre)
 }
