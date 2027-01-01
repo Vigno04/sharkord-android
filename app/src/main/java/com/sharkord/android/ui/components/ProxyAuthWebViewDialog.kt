@@ -145,6 +145,8 @@ fun ProxyAuthWebViewDialog(
                         cookieManager.setAcceptCookie(true)
                         cookieManager.setAcceptThirdPartyCookies(this, true)
 
+                        // Reverse-proxy SSO and CAPTCHA pages may require JavaScript to complete verification.
+                        @Suppress("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
