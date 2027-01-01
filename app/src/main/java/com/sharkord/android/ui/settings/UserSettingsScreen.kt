@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -575,12 +576,11 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
     val context = LocalContext.current
     
     // screen share options derived from device capabilities
-    val availableScreenShareResolutions = remember {
+    val displayMetrics = LocalResources.current.displayMetrics
+    val w = displayMetrics.widthPixels
+    val h = displayMetrics.heightPixels
+    val availableScreenShareResolutions = remember(w, h) {
         try {
-            val displayMetrics = context.resources.displayMetrics
-            val w = displayMetrics.widthPixels
-            val h = displayMetrics.heightPixels
-            val nativeRes = "${maxOf(w, h)}x${minOf(w, h)}"
             val resList = mutableListOf(
                 "${w}x${h} (Native)",
                 "${w / 2}x${h / 2} (1/2 Native)",
