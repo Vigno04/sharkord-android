@@ -1,6 +1,9 @@
 package com.sharkord.android.utils
 
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
+import androidx.core.graphics.toColorInt
 
 object ColorUtils {
     /**
@@ -29,7 +32,7 @@ object ColorUtils {
         val clean = colorHex.trim()
         val hex = if (clean.startsWith("#")) clean else "#$clean"
         return try {
-            Color(android.graphics.Color.parseColor(hex))
+            Color(hex.toColorInt())
         } catch (_: Exception) {
             null
         }
@@ -42,7 +45,7 @@ object ColorUtils {
      */
     fun extractDominantColor(bitmap: android.graphics.Bitmap): Color? {
         return try {
-            val scaled = android.graphics.Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+            val scaled = bitmap.scale(24, 24, filter = true)
             val hsv = FloatArray(3)
             val bucketWeight = FloatArray(18)
             val bucketR = FloatArray(18)
@@ -51,7 +54,7 @@ object ColorUtils {
 
             for (y in 0 until scaled.height) {
                 for (x in 0 until scaled.width) {
-                    val pixel = scaled.getPixel(x, y)
+                    val pixel = scaled[x, y]
                     val alpha = android.graphics.Color.alpha(pixel)
                     if (alpha < 128) continue
                     android.graphics.Color.colorToHSV(pixel, hsv)

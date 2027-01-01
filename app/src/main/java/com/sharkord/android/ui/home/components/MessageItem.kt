@@ -87,6 +87,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawBehind
+import androidx.core.net.toUri
 
 private fun collectNodePlainText(nodes: List<HtmlNode>, out: StringBuilder, includeEmojiImgs: Boolean = false) {
     for (node in nodes) {
@@ -873,7 +874,7 @@ fun MessageItem(
                                                                     currentAnnotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset)
                                                                         .firstOrNull()?.let { annotation ->
                                                                             try {
-                                                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(annotation.item)))
+                                                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, annotation.item.toUri()))
                                                                             } catch (e: Exception) {}
                                                                             handled = true
                                                                         }
@@ -1278,7 +1279,7 @@ fun MessageItem(
                                     .combinedClickable(
                                         onClick = {
                                             try {
-                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(meta.url)))
+                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, meta.url.toUri()))
                                             } catch (e: Exception) {}
                                         },
                                         onLongClick = { onLongClick(message) }
@@ -1355,7 +1356,7 @@ fun MessageItem(
                                     .combinedClickable(
                                         onClick = {
                                             try {
-                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(meta.url)))
+                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, meta.url.toUri()))
                                             } catch (e: Exception) {}
                                         },
                                         onLongClick = { onLongClick(message) }

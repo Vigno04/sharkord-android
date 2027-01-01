@@ -3,6 +3,7 @@ package com.sharkord.android.data.network
 import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
@@ -214,7 +215,7 @@ private class SharkordOkHttpDataSource(
         return read
     }
 
-    override fun getUri(): Uri? = response?.request?.url?.toString()?.let { Uri.parse(it) } ?: dataSpec?.uri
+    override fun getUri(): Uri? = response?.request?.url?.toString()?.toUri() ?: dataSpec?.uri
 
     override fun getResponseHeaders(): Map<String, List<String>> = response?.headers?.toMultimap() ?: emptyMap()
 

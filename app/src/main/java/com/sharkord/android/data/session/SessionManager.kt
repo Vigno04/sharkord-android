@@ -2,6 +2,7 @@ package com.sharkord.android.data.session
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 // centralizes all SharedPreferences access for authentication and session state
 // replaces the scattered `context.getSharedPreferences("sharkord_prefs", ...)` calls
@@ -53,11 +54,11 @@ class SessionManager(context: Context) {
 
     var autoLogin: Boolean
         get() = prefs.getBoolean(KEY_AUTO_LOGIN, false)
-        set(value) = prefs.edit().putBoolean(KEY_AUTO_LOGIN, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_LOGIN, value) }
 
     var alwaysRequireBiometrics: Boolean
         get() = prefs.getBoolean(KEY_ALWAYS_REQUIRE_BIOMETRICS, false)
-        set(value) = prefs.edit().putBoolean(KEY_ALWAYS_REQUIRE_BIOMETRICS, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_ALWAYS_REQUIRE_BIOMETRICS, value) }
 
     // write
 
@@ -79,12 +80,12 @@ class SessionManager(context: Context) {
 
     // saves only the server URL (used when the user enters a URL but hasn't logged in yet)
     fun saveServerUrl(serverUrl: String) {
-        prefs.edit().putString(KEY_SERVER_URL, serverUrl).apply()
+        prefs.edit { putString(KEY_SERVER_URL, serverUrl) }
     }
 
     // saves only the server logo URL
     fun saveServerLogoUrl(logoUrl: String?) {
-        prefs.edit().putString(KEY_SERVER_LOGO_URL, logoUrl).apply()
+        prefs.edit { putString(KEY_SERVER_LOGO_URL, logoUrl) }
     }
 
     // clears all session data. Used on logout
@@ -135,70 +136,70 @@ class SessionManager(context: Context) {
     var maxDiskCacheMb: Int
         get() = prefs.getInt(KEY_MAX_DISK_CACHE_MB, 250)
         set(value) {
-            prefs.edit().putInt(KEY_MAX_DISK_CACHE_MB, value).apply()
+            prefs.edit { putInt(KEY_MAX_DISK_CACHE_MB, value) }
         }
 
     // devices Settings
 
     var defaultAudioRoute: String
         get() = prefs.getString(KEY_DEFAULT_AUDIO_ROUTE, "None") ?: "None"
-        set(value) = prefs.edit().putString(KEY_DEFAULT_AUDIO_ROUTE, value).apply()
+        set(value) = prefs.edit { putString(KEY_DEFAULT_AUDIO_ROUTE, value) }
 
     var echoCancellation: Boolean
         get() = prefs.getBoolean(KEY_ECHO_CANCELLATION, true)
-        set(value) = prefs.edit().putBoolean(KEY_ECHO_CANCELLATION, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_ECHO_CANCELLATION, value) }
 
     var noiseSuppression: Boolean
         get() = prefs.getBoolean(KEY_NOISE_SUPPRESSION, true)
-        set(value) = prefs.edit().putBoolean(KEY_NOISE_SUPPRESSION, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_NOISE_SUPPRESSION, value) }
 
     var autoGainControl: Boolean
         get() = prefs.getBoolean(KEY_AUTO_GAIN_CONTROL, true)
-        set(value) = prefs.edit().putBoolean(KEY_AUTO_GAIN_CONTROL, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_GAIN_CONTROL, value) }
 
     var stereoInput: Boolean
         get() = prefs.getBoolean(KEY_STEREO_INPUT, false)
-        set(value) = prefs.edit().putBoolean(KEY_STEREO_INPUT, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_STEREO_INPUT, value) }
 
     var microphoneBitrate: Int
         get() = prefs.getInt(KEY_MICROPHONE_BITRATE, 128)
-        set(value) = prefs.edit().putInt(KEY_MICROPHONE_BITRATE, value).apply()
+        set(value) = prefs.edit { putInt(KEY_MICROPHONE_BITRATE, value) }
 
     var defaultCamera: String
         get() = prefs.getString(KEY_DEFAULT_CAMERA, "Front") ?: "Front"
-        set(value) = prefs.edit().putString(KEY_DEFAULT_CAMERA, value).apply()
+        set(value) = prefs.edit { putString(KEY_DEFAULT_CAMERA, value) }
 
     var frontVideoResolution: String
         get() = prefs.getString(KEY_FRONT_VIDEO_RESOLUTION, "1280x720") ?: "1280x720"
-        set(value) = prefs.edit().putString(KEY_FRONT_VIDEO_RESOLUTION, value).apply()
+        set(value) = prefs.edit { putString(KEY_FRONT_VIDEO_RESOLUTION, value) }
 
     var frontVideoFps: Int
         get() = prefs.getInt(KEY_FRONT_VIDEO_FPS, 30)
-        set(value) = prefs.edit().putInt(KEY_FRONT_VIDEO_FPS, value).apply()
+        set(value) = prefs.edit { putInt(KEY_FRONT_VIDEO_FPS, value) }
 
     var backVideoResolution: String
         get() = prefs.getString(KEY_BACK_VIDEO_RESOLUTION, "1280x720") ?: "1280x720"
-        set(value) = prefs.edit().putString(KEY_BACK_VIDEO_RESOLUTION, value).apply()
+        set(value) = prefs.edit { putString(KEY_BACK_VIDEO_RESOLUTION, value) }
 
     var backVideoFps: Int
         get() = prefs.getInt(KEY_BACK_VIDEO_FPS, 30)
-        set(value) = prefs.edit().putInt(KEY_BACK_VIDEO_FPS, value).apply()
+        set(value) = prefs.edit { putInt(KEY_BACK_VIDEO_FPS, value) }
 
     var mirrorFrontCamera: Boolean
         get() = prefs.getBoolean(KEY_MIRROR_FRONT_CAMERA, true)
-        set(value) = prefs.edit().putBoolean(KEY_MIRROR_FRONT_CAMERA, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_MIRROR_FRONT_CAMERA, value) }
 
     var screenShareResolution: String
         get() = prefs.getString(KEY_SCREEN_SHARE_RESOLUTION, "1280x720") ?: "1280x720"
-        set(value) = prefs.edit().putString(KEY_SCREEN_SHARE_RESOLUTION, value).apply()
+        set(value) = prefs.edit { putString(KEY_SCREEN_SHARE_RESOLUTION, value) }
 
     var screenShareFps: Int
         get() = prefs.getInt(KEY_SCREEN_SHARE_FPS, 30)
-        set(value) = prefs.edit().putInt(KEY_SCREEN_SHARE_FPS, value).apply()
+        set(value) = prefs.edit { putInt(KEY_SCREEN_SHARE_FPS, value) }
 
     var screenDegradationPreference: String
         get() = prefs.getString(KEY_SCREEN_DEGRADATION_PREFERENCE, "auto") ?: "auto"
-        set(value) = prefs.edit().putString(KEY_SCREEN_DEGRADATION_PREFERENCE, value).apply()
+        set(value) = prefs.edit { putString(KEY_SCREEN_DEGRADATION_PREFERENCE, value) }
 
     fun getVideoCodec(supportedCodecs: List<String>): String {
         val saved = prefs.getString(KEY_VIDEO_CODEC, null)
@@ -218,32 +219,32 @@ class SessionManager(context: Context) {
     }
 
     fun setVideoCodec(value: String) {
-        prefs.edit().putString(KEY_VIDEO_CODEC, value).apply()
+        prefs.edit { putString(KEY_VIDEO_CODEC, value) }
     }
 
     var compressMedia: Boolean
         get() = prefs.getBoolean(KEY_COMPRESS_MEDIA, false)
-        set(value) = prefs.edit().putBoolean(KEY_COMPRESS_MEDIA, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_COMPRESS_MEDIA, value) }
 
     var mediaCodec: String
         get() = prefs.getString(KEY_MEDIA_CODEC, "H.264") ?: "H.264"
-        set(value) = prefs.edit().putString(KEY_MEDIA_CODEC, value).apply()
+        set(value) = prefs.edit { putString(KEY_MEDIA_CODEC, value) }
 
     var mediaQuality: String
         get() = prefs.getString(KEY_MEDIA_QUALITY, "Medium") ?: "Medium"
-        set(value) = prefs.edit().putString(KEY_MEDIA_QUALITY, value).apply()
+        set(value) = prefs.edit { putString(KEY_MEDIA_QUALITY, value) }
 
     var enableFloatingPip: Boolean
         get() = prefs.getBoolean(KEY_ENABLE_FLOATING_PIP, false)
-        set(value) = prefs.edit().putBoolean(KEY_ENABLE_FLOATING_PIP, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_ENABLE_FLOATING_PIP, value) }
 
     var alwaysShowAllEmbeds: Boolean
         get() = prefs.getBoolean(KEY_ALWAYS_SHOW_ALL_EMBEDS, false)
-        set(value) = prefs.edit().putBoolean(KEY_ALWAYS_SHOW_ALL_EMBEDS, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_ALWAYS_SHOW_ALL_EMBEDS, value) }
 
     var disableEmbeds: Boolean
         get() = prefs.getBoolean(KEY_DISABLE_EMBEDS, false)
-        set(value) = prefs.edit().putBoolean(KEY_DISABLE_EMBEDS, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_DISABLE_EMBEDS, value) }
 
     fun getHiddenEmbeds(): Set<String> =
         prefs.getStringSet(KEY_HIDDEN_EMBEDS, emptySet())?.toSet() ?: emptySet()
@@ -254,7 +255,7 @@ class SessionManager(context: Context) {
             updated.remove(updated.first())
         }
         updated.add(key)
-        prefs.edit().putStringSet(KEY_HIDDEN_EMBEDS, updated).apply()
+        prefs.edit { putStringSet(KEY_HIDDEN_EMBEDS, updated) }
     }
 
     fun getExpandedEmbedMessages(): Set<String> =
@@ -266,7 +267,7 @@ class SessionManager(context: Context) {
             updated.remove(updated.first())
         }
         updated.add(messageId)
-        prefs.edit().putStringSet(KEY_EXPANDED_EMBED_MESSAGES, updated).apply()
+        prefs.edit { putStringSet(KEY_EXPANDED_EMBED_MESSAGES, updated) }
     }
 
     companion object {

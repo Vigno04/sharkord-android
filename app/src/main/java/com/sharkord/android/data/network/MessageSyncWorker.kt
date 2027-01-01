@@ -2,6 +2,7 @@ package com.sharkord.android.data.network
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.google.gson.Gson
@@ -140,7 +141,7 @@ class MessageSyncWorker(
             }
 
             // save new states
-            prefs.edit().putString(KEY_LAST_COUNTS, gson.toJson(readStates)).apply()
+            prefs.edit { putString(KEY_LAST_COUNTS, gson.toJson(readStates)) }
             
             Log.d(TAG, "Sync complete. Found new messages: $hasNewMessages")
             return Result.success()

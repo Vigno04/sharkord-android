@@ -1,6 +1,7 @@
 package com.sharkord.android.ui.home.components.chat
 
 import android.content.Context
+import androidx.core.content.edit
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.sharkord.android.data.model.Emoji
@@ -35,10 +36,9 @@ object RecentEmojiPrefs {
             remove(reaction)
             add(0, reaction)
         }.take(MAX_RECENT_REACTIONS)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_RECENT_REACTIONS, gson.toJson(updated, stringListType))
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_RECENT_REACTIONS, gson.toJson(updated, stringListType))
+        }
     }
 
     fun getRecentCustomEmojiNames(context: Context): List<String> {
@@ -56,10 +56,9 @@ object RecentEmojiPrefs {
             remove(emojiName)
             add(0, emojiName)
         }.take(MAX_RECENT_CUSTOM_EMOJIS)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_RECENT_CUSTOM_EMOJIS, gson.toJson(updated, stringListType))
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_RECENT_CUSTOM_EMOJIS, gson.toJson(updated, stringListType))
+        }
         return updated
     }
 

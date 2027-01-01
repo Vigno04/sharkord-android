@@ -23,6 +23,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.sharkord.android.ui.navigation.AppNavigation
 import com.sharkord.android.ui.theme.SharkordTheme
 
@@ -95,7 +97,7 @@ class MainActivity : FragmentActivity() {
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = {
                                         val url = updateInfo!!.releaseUrl
-                                        val browserIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                        val browserIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())
                                         context.startActivity(browserIntent)
                                         showUpdateDialog = false
                                     },
@@ -113,7 +115,7 @@ class MainActivity : FragmentActivity() {
                                 androidx.compose.material3.OutlinedButton(
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = {
-                                        prefs.edit().putString("skip_update_version", updateInfo!!.latestVersion).apply()
+                                        prefs.edit { putString("skip_update_version", updateInfo!!.latestVersion) }
                                         showUpdateDialog = false
                                     },
                                     border = androidx.compose.foundation.BorderStroke(1.dp, SharkordTheme.colors.primaryText.copy(alpha = 0.5f))
@@ -123,7 +125,7 @@ class MainActivity : FragmentActivity() {
                                 androidx.compose.material3.OutlinedButton(
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = {
-                                        prefs.edit().putBoolean("never_remind_updates", true).apply()
+                                        prefs.edit { putBoolean("never_remind_updates", true) }
                                         showUpdateDialog = false
                                     },
                                     border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFEF4444).copy(alpha = 0.5f))

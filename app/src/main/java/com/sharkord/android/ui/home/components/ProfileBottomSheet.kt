@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.User
@@ -84,7 +85,7 @@ fun ProfileBottomSheet(
                     .height(120.dp)
                     .background(
                         try {
-                            Color(android.graphics.Color.parseColor(currentUser?.bannerColor ?: "#2B2B2B"))
+                            Color((currentUser?.bannerColor ?: "#2B2B2B").toColorInt())
                         } catch (e: Exception) {
                             cardColor
                         }
@@ -198,7 +199,7 @@ fun ProfileBottomSheet(
                         ) {
                             userRoles.forEach { role ->
                                 val roleColor = try {
-                                    Color(android.graphics.Color.parseColor(role.color))
+                                    Color(role.color.toColorInt())
                                 } catch (e: Exception) {
                                     SharkordTheme.colors.primaryText.copy(alpha = 0.6f)
                                 }

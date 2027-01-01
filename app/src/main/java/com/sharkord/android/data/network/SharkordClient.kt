@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import com.sharkord.android.SharkordApplication
 import com.sharkord.android.data.session.SessionManager
 import okhttp3.OkHttpClient
@@ -41,7 +42,7 @@ object SharkordClient {
             // Detect reverse-proxy SSO / CAPTCHA / auth gates on ANY request to the active Sharkord server
             val serverBase = currentServerUrl
             val serverHost = serverBase?.let {
-                try { android.net.Uri.parse(it).host } catch (_: Exception) { null }
+                try { it.toUri().host } catch (_: Exception) { null }
             }
             val reqHost = request.url.host
             val isServerRequest = !serverHost.isNullOrBlank() && reqHost.equals(serverHost, ignoreCase = true)

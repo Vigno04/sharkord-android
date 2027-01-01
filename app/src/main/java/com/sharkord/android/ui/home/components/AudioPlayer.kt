@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -148,7 +149,7 @@ fun AudioPlayer(
                         .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
                         .build()
                     setAudioAttributes(attributes, true)
-                    setMediaItem(MediaItem.fromUri(android.net.Uri.parse(audioUrl)))
+                    setMediaItem(MediaItem.fromUri(audioUrl.toUri()))
 
                     addListener(object : Player.Listener {
                         override fun onPlaybackStateChanged(state: Int) {

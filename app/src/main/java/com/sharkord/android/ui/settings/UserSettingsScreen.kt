@@ -36,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.content.FileProvider
 import com.sharkord.android.R
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -1176,7 +1178,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = allMessages, 
                 onCheckedChange = { 
                     allMessages = it
-                    prefs.edit().putBoolean("notif_all_messages", it).apply()
+                    prefs.edit { putBoolean("notif_all_messages", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1193,7 +1195,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = mentionsOnly, 
                 onCheckedChange = { 
                     mentionsOnly = it
-                    prefs.edit().putBoolean("notif_mentions_only", it).apply()
+                    prefs.edit { putBoolean("notif_mentions_only", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1210,7 +1212,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = dmNotifications, 
                 onCheckedChange = { 
                     dmNotifications = it
-                    prefs.edit().putBoolean("notif_dms", it).apply()
+                    prefs.edit { putBoolean("notif_dms", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1227,7 +1229,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = repliesNotifications, 
                 onCheckedChange = { 
                     repliesNotifications = it
-                    prefs.edit().putBoolean("notif_replies", it).apply()
+                    prefs.edit { putBoolean("notif_replies", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1264,7 +1266,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                     DropdownMenuItem(text = { Text(freq) }, onClick = { 
                         syncFreq = freq
                         expandedFreq = false
-                        prefs.edit().putString("notif_sync_freq", freq).apply()
+                        prefs.edit { putString("notif_sync_freq", freq) }
                         updateWorkManager(freq)
                     })
                 }
@@ -1381,7 +1383,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
                         if (!android.provider.Settings.canDrawOverlays(context)) {
                             val intent = Intent(
                                 android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
+                                "package:${context.packageName}".toUri()
                             )
                             overlayPermissionLauncher.launch(intent)
                         } else {
@@ -1406,7 +1408,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
                 checked = checkUpdatesOnStartup,
                 onCheckedChange = { enabled ->
                     checkUpdatesOnStartup = enabled
-                    updatePrefs.edit().putBoolean("never_remind_updates", !enabled).apply()
+                    updatePrefs.edit { putBoolean("never_remind_updates", !enabled) }
                 },
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
             )
@@ -1604,7 +1606,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vigno04/sharkord-android"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/Vigno04/sharkord-android".toUri())
                     context.startActivity(intent)
                 }
                 .padding(vertical = 8.dp),
@@ -1623,7 +1625,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vigno04/sharkord-android/issues/new"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/Vigno04/sharkord-android/issues/new".toUri())
                     context.startActivity(intent)
                 }
                 .padding(vertical = 8.dp),
@@ -1692,7 +1694,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo!!.releaseUrl))
+                            val intent = Intent(Intent.ACTION_VIEW, updateInfo!!.releaseUrl.toUri())
                             context.startActivity(intent)
                             showUpdateDialog = false
                         },

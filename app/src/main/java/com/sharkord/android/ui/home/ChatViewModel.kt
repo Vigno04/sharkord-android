@@ -1,6 +1,7 @@
 package com.sharkord.android.ui.home
 
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sharkord.android.data.model.Message
@@ -580,7 +581,7 @@ class ChatViewModel : ViewModel() {
         if (file.name == null) return
         try {
             val url = SharkordClient.getFileUrl(file) ?: return
-            val request = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+            val request = android.app.DownloadManager.Request(url.toUri())
                 .setTitle(file.displayName)
                 .setDescription("Downloading file from Sharkord")
                 .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)

@@ -34,6 +34,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 import android.util.LruCache
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import kotlin.math.roundToInt
 
 // shared image loading composables
@@ -610,7 +612,7 @@ object ImageCacheManager {
 
         var finalBmp = squaredBmp
         if (squaredBmp.width > targetSizePx) {
-            finalBmp = Bitmap.createScaledBitmap(squaredBmp, targetSizePx, targetSizePx, true)
+            finalBmp = squaredBmp.scale(targetSizePx, targetSizePx, filter = true)
             if (squaredBmp != finalBmp) {
                 squaredBmp.recycle()
             }
@@ -807,10 +809,10 @@ fun rememberExtendedImageState(url: String?): ExtendedImageState {
         mutableStateOf<Painter?>(if (cached != null) BitmapPainter(cached.bitmap.asImageBitmap()) else null) 
     }
     var leftColor by remember(url) { 
-        mutableStateOf(if (cached != null) Color(cached.bitmap.getPixel(0, cached.bitmap.height / 2)) else Color.Transparent) 
+        mutableStateOf(if (cached != null) Color(cached.bitmap[0, cached.bitmap.height / 2]) else Color.Transparent)
     }
     var rightColor by remember(url) { 
-        mutableStateOf(if (cached != null) Color(cached.bitmap.getPixel(cached.bitmap.width - 1, cached.bitmap.height / 2)) else Color.Transparent) 
+        mutableStateOf(if (cached != null) Color(cached.bitmap[cached.bitmap.width - 1, cached.bitmap.height / 2]) else Color.Transparent)
     }
 
     LaunchedEffect(url) {
@@ -820,8 +822,8 @@ fun rememberExtendedImageState(url: String?): ExtendedImageState {
                 val bmp = entry.bitmap
                 // extract edge colors on background thread
                 withContext(Dispatchers.Default) {
-                    val leftCol = bmp.getPixel(0, bmp.height / 2)
-                    val rightCol = bmp.getPixel(bmp.width - 1, bmp.height / 2)
+                    val leftCol = bmp[0, bmp.height / 2]
+                    val rightCol = bmp[bmp.width - 1, bmp.height / 2]
                     
                     leftColor = Color(leftCol)
                     rightColor = Color(rightCol)

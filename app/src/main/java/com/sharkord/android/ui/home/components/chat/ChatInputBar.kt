@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import com.sharkord.android.utils.vibrateBriefly
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import com.sharkord.android.ui.theme.SharkordTheme
-import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -506,7 +506,7 @@ fun ChatInputBar(
                                     AndroidView(
                                         factory = { ctx ->
                                             android.widget.VideoView(ctx).apply {
-                                                setVideoURI(Uri.parse(file.localUri))
+                                                setVideoURI(file.localUri.toUri())
                                                 setOnPreparedListener { mp -> mp.seekTo(1) }
                                             }
                                         },

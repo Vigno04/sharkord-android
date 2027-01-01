@@ -1,6 +1,5 @@
 package com.sharkord.android.ui.home.components
 
-import android.net.Uri
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -46,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.get
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -92,7 +93,7 @@ object SharedExoPlayerManager {
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                         .build()
                     setAudioAttributes(audioAttributes, true)
-                    setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+                    setMediaItem(MediaItem.fromUri(url.toUri()))
                     // An inline view attaching during dismissal must preserve the viewer's pause.
                     playWhenReady = autoPlay
                     prepare()
@@ -672,7 +673,7 @@ private fun sampleAmbientColors(bitmap: android.graphics.Bitmap): Triple<Color, 
         val y1 = endY.coerceIn(y0 + 1, h)
         for (y in y0 until y1) {
             for (x in 0 until w) {
-                val px = bitmap.getPixel(x, y)
+                val px = bitmap[x, y]
                 r += android.graphics.Color.red(px)
                 g += android.graphics.Color.green(px)
                 b += android.graphics.Color.blue(px)

@@ -16,6 +16,7 @@ import okhttp3.Response
 import okhttp3.RequestBody
 import okio.source
 import android.content.Context
+import androidx.core.net.toUri
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -262,7 +263,7 @@ class SharkordHttpClient(private val client: OkHttpClient) {
         val cleanUrl = serverUrl.trimEnd('/')
         val requestUrl = "$cleanUrl/upload"
 
-        val uri = android.net.Uri.parse(localUri)
+        val uri = localUri.toUri()
         val resolver = context.contentResolver
         
         var fileLength = -1L

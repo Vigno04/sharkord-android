@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.core.content.edit
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +67,7 @@ fun ChatBottomPanel(
             delay(250)
             if (storedKbAboveNavPx != imeAboveNavPx) {
                 storedKbAboveNavPx = imeAboveNavPx
-                prefs.edit().putInt("keyboard_height_above_nav", imeAboveNavPx).apply()
+                prefs.edit { putInt("keyboard_height_above_nav", imeAboveNavPx) }
             }
         }
     }

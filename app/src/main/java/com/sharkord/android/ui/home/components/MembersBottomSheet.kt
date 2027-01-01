@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
 import com.sharkord.android.R
 import com.sharkord.android.data.model.User
 import com.sharkord.android.data.network.SharkordClient
@@ -141,7 +142,7 @@ fun MembersBottomSheet(
                     items(users) { user ->
                     val bannerColor = androidx.compose.runtime.remember(user.bannerColor) {
                         try {
-                            Color(android.graphics.Color.parseColor(user.bannerColor ?: "#00000000"))
+                            Color((user.bannerColor ?: "#00000000").toColorInt())
                         } catch (e: Exception) {
                             Color.Transparent
                         }

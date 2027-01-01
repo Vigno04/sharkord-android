@@ -41,6 +41,7 @@ import com.sharkord.android.R
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.graphics.toColorInt
 import com.sharkord.android.data.model.ModViewData
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.User
@@ -339,7 +340,7 @@ private fun ModViewHeader(
             .height(120.dp)
             .background(
                 try {
-                    Color(android.graphics.Color.parseColor(user.bannerColor ?: "#2B2B2B"))
+                    Color((user.bannerColor ?: "#2B2B2B").toColorInt())
                 } catch (e: Exception) {
                     SharkordTheme.colors.cardColor
                 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.WindowInsets
@@ -701,7 +702,7 @@ fun ChatPanel(
                                 .fillMaxWidth()
                                 .clickable {
                                     try {
-                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
                                     } catch (e: Exception) {}
                                     showLinkMenuUrl = null
                                 }
