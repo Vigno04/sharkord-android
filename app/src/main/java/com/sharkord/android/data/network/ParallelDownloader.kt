@@ -42,12 +42,10 @@ object ParallelDownloader {
 
         if (response.code == 200) {
             return@withContext try {
-                response.body?.let { body ->
-                    destFile.outputStream().use { out ->
-                        body.byteStream().copyTo(out)
-                    }
-                    true
-                } ?: false
+                destFile.outputStream().use { out ->
+                    response.body.byteStream().copyTo(out)
+                }
+                true
             } catch (e: Exception) {
                 false
             } finally {
@@ -148,12 +146,10 @@ object ParallelDownloader {
         return@withContext try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    response.body?.let { body ->
-                        destFile.outputStream().use { out ->
-                            body.byteStream().copyTo(out)
-                        }
-                        true
-                    } ?: false
+                    destFile.outputStream().use { out ->
+                        response.body.byteStream().copyTo(out)
+                    }
+                    true
                 } else {
                     false
                 }

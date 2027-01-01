@@ -503,16 +503,14 @@ class ChatViewModel : ViewModel() {
         }
 
         val request = okhttp3.Request.Builder().url(urlString).build()
-        val response = SharkordClient.okHttpClient.newCall(request).execute()
+        return SharkordClient.okHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                Log.e(TAG, "Server returned HTTP ${response.code} ${response.message}")
+                return null
+            }
 
-        if (!response.isSuccessful) {
-            Log.e(TAG, "Server returned HTTP ${response.code} ${response.message}")
-            return null
-        }
-
-        return response.body?.byteStream()?.use { input ->
             java.io.FileOutputStream(tempFile).use { output ->
-                input.copyTo(output)
+                response.body.byteStream().copyTo(output)
             }
             tempFile
         }

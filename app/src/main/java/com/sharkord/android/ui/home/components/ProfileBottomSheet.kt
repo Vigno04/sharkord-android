@@ -175,7 +175,7 @@ fun ProfileBottomSheet(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = currentUser.bio!!,
+                            text = currentUser.bio,
                             color = primaryText,
                             fontSize = 14.sp
                         )

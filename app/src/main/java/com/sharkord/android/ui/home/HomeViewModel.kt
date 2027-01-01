@@ -648,8 +648,6 @@ class HomeViewModel : ViewModel() {
 
                 is ServerEvent.UserVoiceMoved -> state
                 is ServerEvent.UserVoiceReaction -> state
-
-                else -> state
             }
         }
     }

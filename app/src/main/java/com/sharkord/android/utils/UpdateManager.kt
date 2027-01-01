@@ -25,11 +25,9 @@ object UpdateManager {
                 .url(REPO_LATEST_RELEASE_URL)
                 .build()
 
-            val response = client.newCall(request).execute()
-            if (response.isSuccessful) {
-                val responseBody = response.body?.string()
-                if (responseBody != null) {
-                    val json = JSONObject(responseBody)
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val json = JSONObject(response.body.string())
                     val tagName = json.getString("tag_name")
                     val htmlUrl = json.getString("html_url")
                     

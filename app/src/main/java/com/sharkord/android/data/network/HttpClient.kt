@@ -47,7 +47,7 @@ class SharkordHttpClient(private val client: OkHttpClient) {
 
         return try {
             val response = client.awaitCall(request)
-            val body = response.body?.string()
+            val body = response.body.string()
             val contentType = response.header("Content-Type").orEmpty()
 
             if (isHtmlChallengeResponse(response.code, contentType, body)) {
@@ -60,17 +60,15 @@ class SharkordHttpClient(private val client: OkHttpClient) {
                 )
             }
 
-            if (!response.isSuccessful || body == null) {
+            if (!response.isSuccessful) {
                 // try to parse validation errors from the server
-                if (body != null) {
-                    try {
-                        val loginResponse = gson.fromJson(body, LoginResponse::class.java)
-                        val errorMsg = loginResponse.error
-                            ?: loginResponse.errors?.values?.firstOrNull()
-                            ?: "Login failed (HTTP ${response.code})"
-                        return Result.failure(SharkordApiException(errorMsg, response.code))
-                    } catch (_: Exception) { /* fall through */ }
-                }
+                try {
+                    val loginResponse = gson.fromJson(body, LoginResponse::class.java)
+                    val errorMsg = loginResponse.error
+                        ?: loginResponse.errors?.values?.firstOrNull()
+                        ?: "Login failed (HTTP ${response.code})"
+                    return Result.failure(SharkordApiException(errorMsg, response.code))
+                } catch (_: Exception) { /* fall through */ }
                 return Result.failure(SharkordApiException("Login failed (HTTP ${response.code})", response.code))
             }
 
@@ -115,7 +113,7 @@ class SharkordHttpClient(private val client: OkHttpClient) {
 
         return try {
             val response = client.awaitCall(request)
-            val body = response.body?.string()
+            val body = response.body.string()
 
             if (response.code == 429) {
                 return Result.failure(SharkordApiException("Too many attempts. Please try again later.", 429))
@@ -132,16 +130,14 @@ class SharkordHttpClient(private val client: OkHttpClient) {
                 )
             }
 
-            if (!response.isSuccessful || body == null) {
-                if (body != null) {
-                    try {
-                        val parsed = gson.fromJson(body, LoginResponse::class.java)
-                        val errorMsg = parsed.error
-                            ?: parsed.errors?.values?.firstOrNull()
-                            ?: "Password reset failed (HTTP ${response.code})"
-                        return Result.failure(SharkordApiException(errorMsg, response.code))
-                    } catch (_: Exception) { /* fall through */ }
-                }
+            if (!response.isSuccessful) {
+                try {
+                    val parsed = gson.fromJson(body, LoginResponse::class.java)
+                    val errorMsg = parsed.error
+                        ?: parsed.errors?.values?.firstOrNull()
+                        ?: "Password reset failed (HTTP ${response.code})"
+                    return Result.failure(SharkordApiException(errorMsg, response.code))
+                } catch (_: Exception) { /* fall through */ }
                 return Result.failure(SharkordApiException("Password reset failed (HTTP ${response.code})", response.code))
             }
 
@@ -177,7 +173,7 @@ class SharkordHttpClient(private val client: OkHttpClient) {
 
         return try {
             val response = client.awaitCall(request)
-            val body = response.body?.string()
+            val body = response.body.string()
             val contentType = response.header("Content-Type").orEmpty()
 
             if (isHtmlChallengeResponse(response.code, contentType, body) ||
@@ -192,7 +188,7 @@ class SharkordHttpClient(private val client: OkHttpClient) {
                 )
             }
 
-            if (!response.isSuccessful || body == null) {
+            if (!response.isSuccessful) {
                 return Result.failure(
                     SharkordApiException("Failed to fetch server info (HTTP ${response.code})", response.code)
                 )
@@ -234,9 +230,9 @@ class SharkordHttpClient(private val client: OkHttpClient) {
 
         return try {
             val response = client.awaitCall(request)
-            val body = response.body?.string()
+            val body = response.body.string()
 
-            if (!response.isSuccessful || body == null) {
+            if (!response.isSuccessful) {
                 return Result.failure(
                     SharkordApiException("File upload failed (HTTP ${response.code})", response.code)
                 )
@@ -324,9 +320,9 @@ class SharkordHttpClient(private val client: OkHttpClient) {
 
         return try {
             val response = client.awaitCall(request)
-            val body = response.body?.string()
+            val body = response.body.string()
 
-            if (!response.isSuccessful || body == null) {
+            if (!response.isSuccessful) {
                 return Result.failure(
                     SharkordApiException("File upload failed (HTTP ${response.code})", response.code)
                 )
@@ -348,8 +344,8 @@ class SharkordHttpClient(private val client: OkHttpClient) {
 
     // Detects HTML responses from a reverse-proxy auth gate or browser verification page
     // (e.g., Cloudflare Access/Turnstile, Authelia, Authentik, Pangolin) instead of Sharkord JSON.
-    private fun isHtmlChallengeResponse(code: Int, contentType: String, body: String?): Boolean {
-        val trimmed = body?.trimStart().orEmpty()
+    private fun isHtmlChallengeResponse(code: Int, contentType: String, body: String): Boolean {
+        val trimmed = body.trimStart()
         val looksLikeHtml = contentType.contains("text/html", ignoreCase = true) ||
             trimmed.startsWith("<!DOCTYPE", ignoreCase = true) ||
             trimmed.startsWith("<html", ignoreCase = true)

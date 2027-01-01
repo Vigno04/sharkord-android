@@ -350,11 +350,7 @@ fun HomeScreen(
                             data.users.find { it.id == otherUserId }
                         }
                         
-                        val displayName = if (isDm) {
-                            otherUser?.name ?: activeChannel?.name ?: ""
-                        } else {
-                            activeChannel?.name ?: ""
-                        }
+                        val displayName = otherUser?.name ?: activeChannel?.name ?: ""
 
                         if (activeChannel?.isVoice == true) {
                             val channelUsers = data.voiceMap?.get(activeChannelId.toString())?.users ?: emptyMap()
