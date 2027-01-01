@@ -340,7 +340,7 @@ private fun ModViewHeader(
             .height(120.dp)
             .background(
                 try {
-                    Color((user.bannerColor ?: "#2B2B2B").toColorInt())
+                    user.bannerColor?.let { Color(it.toColorInt()) } ?: Color(0xFF2B2B2B)
                 } catch (e: Exception) {
                     SharkordTheme.colors.cardColor
                 }

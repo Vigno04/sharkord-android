@@ -85,7 +85,7 @@ fun ProfileBottomSheet(
                     .height(120.dp)
                     .background(
                         try {
-                            Color((currentUser?.bannerColor ?: "#2B2B2B").toColorInt())
+                            currentUser?.bannerColor?.let { Color(it.toColorInt()) } ?: Color(0xFF2B2B2B)
                         } catch (e: Exception) {
                             cardColor
                         }

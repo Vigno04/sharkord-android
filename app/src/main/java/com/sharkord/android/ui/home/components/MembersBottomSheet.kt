@@ -141,11 +141,8 @@ fun MembersBottomSheet(
                 ) {
                     items(users) { user ->
                     val bannerColor = androidx.compose.runtime.remember(user.bannerColor) {
-                        try {
-                            Color((user.bannerColor ?: "#00000000").toColorInt())
-                        } catch (e: Exception) {
-                            Color.Transparent
-                        }
+                        runCatching { user.bannerColor?.let { Color(it.toColorInt()) } }
+                            .getOrNull() ?: Color.Transparent
                     }
                     
                     val itemBgColor = if (bannerColor != Color.Transparent) bannerColor.copy(alpha = 0.15f) else cardColor

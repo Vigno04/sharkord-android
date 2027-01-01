@@ -13,5 +13,7 @@ import androidx.compose.ui.platform.LocalLocale
 @ReadOnlyComposable
 internal fun formatMediaTime(totalSeconds: Long): String {
     val seconds = totalSeconds.coerceAtLeast(0L)
+    // %d uses the app locale's digits, including zero padding.
+    // 187 seconds: ja-JP and en-US "3:07", ar-EG "٣:٠٧", fa-IR "۳:۰۷".
     return "%d:%02d".format(LocalLocale.current.platformLocale, seconds / 60, seconds % 60)
 }
