@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
  */
 object LinkPreviewEnricher {
     private const val TAG = "LinkPreviewEnricher"
-    private const val MAX_HTML_BYTES = 512 * 1024
+    private const val MAX_HTML_BYTES = 512L * 1024
     private const val NEGATIVE_CACHE_TTL_MS = 5 * 60 * 1000L
     private const val POSITIVE_CACHE_TTL_MS = 60 * 60 * 1000L
 
@@ -163,18 +163,10 @@ object LinkPreviewEnricher {
             } else {
                 if (contentType.isNotEmpty() && !contentType.contains("html") && !contentType.contains("xml")) return null
             }
-            val body = response.body
-            val source = body.source()
-            val bytes = ByteArray(MAX_HTML_BYTES)
-            var total = 0
-            while (total < MAX_HTML_BYTES) {
-                val read = source.read(bytes, total, MAX_HTML_BYTES - total)
-                if (read == -1) break
-                total += read
-            }
-            if (total <= 0) return null
+            val bytes = response.peekBody(MAX_HTML_BYTES).bytes()
+            if (bytes.isEmpty()) return null
             val finalUrl = response.request.url.toString()
-            return FetchedText(String(bytes, 0, total, Charsets.UTF_8), finalUrl)
+            return FetchedText(String(bytes, Charsets.UTF_8), finalUrl)
         }
     }
 

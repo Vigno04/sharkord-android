@@ -48,8 +48,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.get
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -141,18 +140,7 @@ internal fun RetainViewerPlayer(videoUrl: String) {
 
 @Composable
 private fun PauseOnBackground(exoPlayer: ExoPlayer) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, exoPlayer) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                exoPlayer.pause()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { exoPlayer.pause() }
 }
 
 /**
