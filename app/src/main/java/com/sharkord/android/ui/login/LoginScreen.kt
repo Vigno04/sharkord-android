@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +58,7 @@ fun LoginScreen(
     viewModel: LoginViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     
     // synchronously check for a saved valid session on the very first frame
     // to prevent flashing of the login form/fields during auto-login transitions
@@ -155,9 +157,9 @@ fun LoginScreen(
                         }
                     )
                     val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                        .setTitle(context.getString(com.sharkord.android.R.string.login_biometricUnlockTitle))
-                        .setSubtitle(context.getString(com.sharkord.android.R.string.login_biometricUnlockSubtitle))
-                        .setNegativeButtonText(context.getString(com.sharkord.android.R.string.settings_cancel))
+                        .setTitle(resources.getString(R.string.login_biometricUnlockTitle))
+                        .setSubtitle(resources.getString(R.string.login_biometricUnlockSubtitle))
+                        .setNegativeButtonText(resources.getString(R.string.settings_cancel))
                         .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
                         .build()
                     biometricPrompt.authenticate(promptInfo)
@@ -208,9 +210,9 @@ fun LoginScreen(
                     }
                 )
                 val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(context.getString(com.sharkord.android.R.string.login_biometricUnlockTitle))
-                    .setSubtitle(context.getString(com.sharkord.android.R.string.login_biometricUnlockSubtitle))
-                    .setNegativeButtonText(context.getString(com.sharkord.android.R.string.settings_cancel))
+                    .setTitle(resources.getString(R.string.login_biometricUnlockTitle))
+                    .setSubtitle(resources.getString(R.string.login_biometricUnlockSubtitle))
+                    .setNegativeButtonText(resources.getString(R.string.settings_cancel))
                     .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
                     .build()
                 biometricPrompt.authenticate(promptInfo)
@@ -804,9 +806,9 @@ fun LoginScreen(
                                                 }
                                             )
                                             val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                                                .setTitle(context.getString(com.sharkord.android.R.string.login_biometricLoginTitle))
-                                                .setSubtitle(context.getString(com.sharkord.android.R.string.login_biometricLoginSubtitle))
-                                                .setNegativeButtonText(context.getString(com.sharkord.android.R.string.settings_cancel))
+                                                .setTitle(resources.getString(R.string.login_biometricLoginTitle))
+                                                .setSubtitle(resources.getString(R.string.login_biometricLoginSubtitle))
+                                                .setNegativeButtonText(resources.getString(R.string.settings_cancel))
                                                 .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
                                                 .build()
                                             biometricPrompt.authenticate(promptInfo)

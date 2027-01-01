@@ -1645,6 +1645,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
     if (crashFiles.isNotEmpty()) {
         Spacer(modifier = Modifier.height(16.dp))
         SettingsSection(title = stringResource(R.string.settings_infoTabCrashLogs), cardColor = cardColor, foregroundText = foregroundText) {
+            val shareTitle = stringResource(R.string.settings_infoTabShareCrashLog)
             crashFiles.forEach { file ->
                 Row(
                     modifier = Modifier
@@ -1656,7 +1657,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
                                 putExtra(Intent.EXTRA_STREAM, uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.settings_infoTabShareCrashLog)))
+                            context.startActivity(Intent.createChooser(intent, shareTitle))
                         }
                         .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,

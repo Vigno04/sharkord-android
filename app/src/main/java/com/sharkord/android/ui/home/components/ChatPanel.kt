@@ -392,7 +392,7 @@ fun ChatPanel(
                                         )
                                     )
                                 }
-                                android.widget.Toast.makeText(context, context.getString(R.string.common_errorDetailsCopied), android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, R.string.common_errorDetailsCopied, android.widget.Toast.LENGTH_SHORT).show()
                             }
                             viewModel.clearError()
                         },
@@ -535,7 +535,7 @@ fun ChatPanel(
                                                 playingHighlightId = parentId
                                             }
                                         } else {
-                                            android.widget.Toast.makeText(context, context.getString(R.string.chat_referencedMessageNotLoaded), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, R.string.chat_referencedMessageNotLoaded, android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     onReactionClick = { messageId, emoji ->
@@ -731,7 +731,7 @@ fun ChatPanel(
                                             )
                                         )
                                     }
-                                    android.widget.Toast.makeText(context, context.getString(com.sharkord.android.R.string.chat_linkCopied), android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, R.string.chat_linkCopied, android.widget.Toast.LENGTH_SHORT).show()
                                     showLinkMenuUrl = null
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),

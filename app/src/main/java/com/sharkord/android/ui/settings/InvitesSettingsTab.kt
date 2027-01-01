@@ -230,7 +230,7 @@ fun ServerInvitesTab(
                         onCopy = {
                             val clip = android.content.ClipData.newPlainText("Invite Code", invite.code)
                             clipboardManager.setPrimaryClip(clip)
-                            android.widget.Toast.makeText(context, context.getString(R.string.settings_inviteCopied), android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, R.string.settings_inviteCopied, android.widget.Toast.LENGTH_SHORT).show()
                         },
                         onDelete = { viewModel.deleteInvite(invite.id) },
                         cardColor = cardColor,

@@ -372,10 +372,10 @@ fun PermissionsTabContent(
                     val isAllowed = currentPermissionsMap[permission.value] == true
                     
                     val permissionStringId = context.resources.getIdentifier("permissions_channel_${permission.value}", "string", context.packageName)
-                    val permissionLabel = if (permissionStringId != 0) context.getString(permissionStringId) else permission.value
+                    val permissionLabel = if (permissionStringId != 0) stringResource(permissionStringId) else permission.value
                     
                     val descStringId = context.resources.getIdentifier("permissions_channelDescriptions_${permission.value}", "string", context.packageName)
-                    val permissionDesc = if (descStringId != 0) context.getString(descStringId) else ""
+                    val permissionDesc = if (descStringId != 0) stringResource(descStringId) else ""
 
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

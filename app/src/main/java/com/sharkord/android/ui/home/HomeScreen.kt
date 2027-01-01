@@ -966,7 +966,7 @@ fun HomeScreen(
                                                     )
                                                 )
                                             }
-                                            android.widget.Toast.makeText(context, context.getString(R.string.common_errorDetailsCopied), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, R.string.common_errorDetailsCopied, android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),

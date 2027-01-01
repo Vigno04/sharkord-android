@@ -638,7 +638,7 @@ fun PluginDetailsSheet(
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(homepage))
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, context.getString(R.string.common_invalidUrl), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, R.string.common_invalidUrl, Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = accentColor),
