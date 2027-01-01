@@ -68,7 +68,7 @@ Available in English, Italian, Turkish, Japanese, Czech, Spanish, French, Russia
 
 ## Building from Source
 
-**Requirements**: Android SDK (API 37), JDK 17+, Android 9.0+ (API 28) target device or emulator.
+**Requirements**: Android SDK (API 37.1), JDK 17+, Android 9.0+ (API 28) target device or emulator.
 
 ```bash
 git clone https://github.com/Vigno04/sharkord-android.git

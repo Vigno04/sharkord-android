@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -141,7 +142,7 @@ private fun ModViewHeader(
     val serverRoles = uiState.serverData?.roles ?: emptyList()
     val userRoles = user.roles ?: user.roleIds?.mapNotNull { id -> serverRoles.find { it.id == id } } ?: emptyList()
 
-    val dateFormatter = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+    val dateFormatter = SimpleDateFormat("MMM d, yyyy", LocalLocale.current.platformLocale)
     val joinDate = user.createdAt?.let { dateFormatter.format(Date(it)) } ?: "Unknown"
 
     var showKickDialog by remember { mutableStateOf(false) }
@@ -572,6 +573,7 @@ private fun ModViewDetails(user: User, data: ModViewData) {
     Spacer(modifier = Modifier.height(12.dp))
     
     val unknownText = stringResource(R.string.common_unknown)
+    val locale = LocalLocale.current.platformLocale
     val lastLogin = data.logins.firstOrNull()
     val locationString = lastLogin?.let { 
         if (it.country != null || it.city != null) "${it.country ?: "N/A"} - ${it.city ?: "N/A"}" else unknownText 
@@ -582,8 +584,8 @@ private fun ModViewDetails(user: User, data: ModViewData) {
         stringResource(R.string.settings_detailIdentity) to (user.identity ?: unknownText),
         stringResource(R.string.settings_detailIpAddress) to (lastLogin?.ip ?: unknownText),
         stringResource(R.string.settings_detailLocation) to locationString,
-        stringResource(R.string.settings_detailJoinedServer) to (user.createdAt?.let { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(it)) } ?: unknownText),
-        stringResource(R.string.settings_detailLastActive) to (lastLogin?.createdAt?.let { SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(it)) } ?: unknownText),
+        stringResource(R.string.settings_detailJoinedServer) to (user.createdAt?.let { SimpleDateFormat("MMM dd, yyyy", locale).format(Date(it)) } ?: unknownText),
+        stringResource(R.string.settings_detailLastActive) to (lastLogin?.createdAt?.let { SimpleDateFormat("MMM dd, yyyy HH:mm", locale).format(Date(it)) } ?: unknownText),
         stringResource(R.string.settings_detailBanned) to if (user.banned) stringResource(R.string.common_yes) else "No"
     )
 

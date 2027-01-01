@@ -68,7 +68,7 @@ Disponibile in inglese, italiano, turco, giapponese, ceco, spagnolo, francese, r
 
 ## Compilazione da sorgente
 
-**Requisiti**: Android SDK (API 37), JDK 17+, dispositivo o emulatore Android 9.0+ (API 28).
+**Requisiti**: Android SDK (API 37.1), JDK 17+, dispositivo o emulatore Android 9.0+ (API 28).
 
 ```bash
 git clone https://github.com/Vigno04/sharkord-android.git

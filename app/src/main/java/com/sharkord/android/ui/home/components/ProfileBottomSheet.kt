@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,6 @@ import com.sharkord.android.data.model.User
 import com.sharkord.android.data.network.SharkordClient
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -219,7 +219,7 @@ fun ProfileBottomSheet(
                     if (currentUser?.createdAt != null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         val date = Date(currentUser.createdAt)
-                        val formatter = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                        val formatter = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
                         Text(
                             text = stringResource(R.string.common_memberSince, formatter.format(date)),
                             color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f),
