@@ -3,6 +3,7 @@ package com.sharkord.android.data.network
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.sharkord.android.data.model.Call
 import com.sharkord.android.data.model.Category
 import com.sharkord.android.data.model.Channel
 import com.sharkord.android.data.model.Emoji
@@ -129,6 +130,23 @@ sealed class ServerEvent {
 
     // a user sent an emoji reaction in a voice channel
     data class UserVoiceReaction(val channelId: Int, val userId: Int, val emoji: String) : ServerEvent()
+
+    // calls (direct message voice/video calls)
+
+    // a call started ringing (delivered to both caller and callee)
+    data class CallRinging(val call: Call) : ServerEvent()
+
+    // the callee accepted the call
+    data class CallAccepted(val channelId: Int, val userId: Int, val type: String) : ServerEvent()
+
+    // the callee declined the call
+    data class CallDeclined(val channelId: Int, val userId: Int) : ServerEvent()
+
+    // a ringing call was cancelled (by caller, timeout or disconnect)
+    data class CallCancelled(val channelId: Int, val userId: Int, val reason: String) : ServerEvent()
+
+    // an active call ended
+    data class CallEnded(val channelId: Int, val reason: String) : ServerEvent()
 
     // server Settings
 
@@ -295,6 +313,36 @@ object ServerEventHandler {
                         channelId = event.data.get("channelId").asInt,
                         userId = event.data.get("userId").asInt,
                         emoji = event.data.get("emoji").asString
+                    )
+
+                // calls
+                "calls.onRinging" ->
+                    ServerEvent.CallRinging(fromJson(event.data, Call::class.java))
+
+                "calls.onAccepted" ->
+                    ServerEvent.CallAccepted(
+                        channelId = event.data.get("channelId").asInt,
+                        userId = event.data.get("userId").asInt,
+                        type = event.data.get("type").asString
+                    )
+
+                "calls.onDeclined" ->
+                    ServerEvent.CallDeclined(
+                        channelId = event.data.get("channelId").asInt,
+                        userId = event.data.get("userId").asInt
+                    )
+
+                "calls.onCancelled" ->
+                    ServerEvent.CallCancelled(
+                        channelId = event.data.get("channelId").asInt,
+                        userId = event.data.get("userId").asInt,
+                        reason = event.data.get("reason").asString
+                    )
+
+                "calls.onEnded" ->
+                    ServerEvent.CallEnded(
+                        channelId = event.data.get("channelId").asInt,
+                        reason = event.data.get("reason").asString
                     )
 
                 // server Settings

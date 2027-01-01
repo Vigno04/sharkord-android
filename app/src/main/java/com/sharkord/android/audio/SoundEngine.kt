@@ -32,7 +32,10 @@ enum class SoundType(val value: String) {
     REMOTE_USER_JOINED_VOICE_CHANNEL("remote_user_joined_voice_channel"),
     REMOTE_USER_LEFT_VOICE_CHANNEL("remote_user_left_voice_channel"),
     REMOTE_USER_STARTED_SCREENSHARE("remote_user_started_screenshare"),
-    REMOTE_USER_STOPPED_SCREENSHARE("remote_user_stopped_screenshare")
+    REMOTE_USER_STOPPED_SCREENSHARE("remote_user_stopped_screenshare"),
+
+    INCOMING_CALL("incoming_call"),
+    OUTGOING_CALL("outgoing_call")
 }
 
 // web Audio API Emulation DSL
@@ -574,6 +577,48 @@ object SoundEngine {
         osc2.stop(now() + 0.2f)
     }
 
+    // repeating two-tone ring (mirrors the web client's INCOMING_CALL sound)
+    private fun SynthContext.sfxIncomingCall() {
+        val notes = listOf(
+            Note(880, 0.10f, 0f),
+            Note(660, 0.09f, 0.14f),
+            Note(880, 0.10f, 0.32f),
+            Note(660, 0.09f, 0.46f)
+        )
+
+        notes.forEach { (freq, gainValue, delay) ->
+            val osc = createOsc("sine", freq)
+            val gain = createGain(gainValue)
+            val stopAt = delay.toFloat() + 0.13f
+
+            gain.gain.exponentialRampToValueAtTime(0.0001f, stopAt)
+
+            osc.connect(gain).connect(destination)
+            osc.start(delay)
+            osc.stop(stopAt)
+        }
+    }
+
+    // short rising dial tone (mirrors the web client's OUTGOING_CALL sound)
+    private fun SynthContext.sfxOutgoingCall() {
+        val notes = listOf(
+            Note(523, 0.07f, 0f),
+            Note(659, 0.06f, 0.16f)
+        )
+
+        notes.forEach { (freq, gainValue, delay) ->
+            val osc = createOsc("sine", freq)
+            val gain = createGain(gainValue)
+            val stopAt = delay.toFloat() + 0.2f
+
+            gain.gain.exponentialRampToValueAtTime(0.0001f, stopAt)
+
+            osc.connect(gain).connect(destination)
+            osc.start(delay)
+            osc.stop(stopAt)
+        }
+    }
+
     @Suppress("OPT_IN_USAGE")
     fun playSound(type: SoundType) {
         GlobalScope.launch(Dispatchers.Default) {
@@ -598,6 +643,8 @@ object SoundEngine {
                     SoundType.REMOTE_USER_LEFT_VOICE_CHANNEL -> sfxRemoteUserLeftVoiceChannel()
                     SoundType.REMOTE_USER_STARTED_SCREENSHARE -> sfxRemoteUserStartedScreenshare()
                     SoundType.REMOTE_USER_STOPPED_SCREENSHARE -> sfxRemoteUserStoppedScreenshare()
+                    SoundType.INCOMING_CALL -> sfxIncomingCall()
+                    SoundType.OUTGOING_CALL -> sfxOutgoingCall()
                 }
             }
 

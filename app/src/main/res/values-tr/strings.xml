@@ -1565,4 +1565,24 @@ Belirli izinleri yönetmek için Genel sekmesinden özel yapın.</string>
     <string name="voice_joinVoice">Sesli Sohbete Katıl</string>
     <string name="voice_tapToReturn">Aramaya dönmek için dokunun
 %1$s</string>
+    <string name="call_incoming">Gelen arama</string>
+    <string name="call_incomingVideo">Gelen görüntülü arama</string>
+    <string name="call_incomingFrom">%1$s kişisinden gelen arama</string>
+    <string name="call_incomingVideoFrom">%1$s kişisinden gelen görüntülü arama</string>
+    <string name="call_calling">%1$s aranıyor…</string>
+    <string name="call_accept">Kabul et</string>
+    <string name="call_decline">Reddet</string>
+    <string name="call_cancel">İptal</string>
+    <string name="call_end">Aramayı sonlandır</string>
+    <string name="call_declined">Arama reddedildi</string>
+    <string name="call_cancelled">Arama iptal edildi</string>
+    <string name="call_noAnswer">Yanıt yok</string>
+    <string name="call_failedStart">Arama başlatılamadı</string>
+    <string name="call_failedAccept">Arama kabul edilemedi</string>
+    <string name="call_failedDecline">Arama reddedilemedi</string>
+    <string name="call_failedCancel">Arama iptal edilemedi</string>
+    <string name="call_failedEnd">Arama sonlandırılamadı</string>
+    <string name="call_permissionNeeded">Aramalar için mikrofon izni gerekli</string>
+    <string name="call_startVoice">Sesli arama başlat</string>
+    <string name="call_startVideo">Görüntülü arama başlat</string>
 </resources>

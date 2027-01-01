@@ -55,6 +55,7 @@ import com.sharkord.android.ui.components.rememberAsyncImagePainter
 import com.sharkord.android.ui.components.rememberExtendedImageState
 import com.sharkord.android.ui.home.components.*
 import com.sharkord.android.ui.theme.SharkordTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Tolerance in px used to detect when the voice panel is fully covering the chat pane. */
@@ -77,9 +78,76 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val voiceUiState by voiceViewModel.uiState.collectAsState()
 
+    // DM call permission handling
+    var pendingCallPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        val action = pendingCallPermissionAction
+        pendingCallPermissionAction = null
+        val audioGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (audioGranted) {
+            action?.invoke()
+        } else {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(R.string.call_permissionNeeded),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    fun requestCallPermissions(type: String, action: () -> Unit) {
+        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (type == "video") {
+            needed.add(Manifest.permission.CAMERA)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val toRequest = needed.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (toRequest.isEmpty()) {
+            action()
+        } else {
+            pendingCallPermissionAction = action
+            callPermissionLauncher.launch(toRequest.toTypedArray())
+        }
+    }
+
     // initial connection
     LaunchedEffect(Unit) {
         viewModel.connect()
+    }
+
+    // active ringing calls involving the current user
+    val ownUserIdForCalls = uiState.serverData?.ownUserId
+    val incomingCall = uiState.pendingCalls.firstOrNull { it.calleeId == ownUserIdForCalls }
+    val outgoingCall = uiState.pendingCalls.firstOrNull { it.callerId == ownUserIdForCalls }
+
+    // repeat the incoming ringtone while the call keeps ringing
+    LaunchedEffect(incomingCall?.channelId, incomingCall?.startedAt) {
+        if (incomingCall != null) {
+            while (true) {
+                com.sharkord.android.audio.SoundEngine.playSound(
+                    com.sharkord.android.audio.SoundType.INCOMING_CALL
+                )
+                delay(3000)
+            }
+        }
+    }
+
+    // play the outgoing dial tone once when the call starts ringing
+    LaunchedEffect(outgoingCall?.channelId, outgoingCall?.startedAt) {
+        if (outgoingCall != null) {
+            com.sharkord.android.audio.SoundEngine.playSound(
+                com.sharkord.android.audio.SoundType.OUTGOING_CALL
+            )
+        }
     }
 
     // theme colors
@@ -133,6 +201,39 @@ fun HomeScreen(
                 androidx.compose.animation.SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                     val sharedTransitionScope = this
                     val data = uiState.serverData!!
+
+                // active direct message call (auto join / leave corresponding voice session)
+                val activeCall = uiState.activeCall
+                var activeCallChannelId by remember { mutableStateOf<Int?>(null) }
+                LaunchedEffect(activeCall?.channelId, activeCall?.type) {
+                    val call = activeCall
+                    if (call != null) {
+                        activeCallChannelId = call.channelId
+                        val wasConnectingCall = voiceUiState.isConnectingToVoice
+                        if (voiceUiState.activeVoiceChannelId != call.channelId && !wasConnectingCall) {
+                            val callChannel = data.channels.find { it.id == call.channelId }
+                            val partnerId = listOf(call.callerId, call.calleeId)
+                                .firstOrNull { it != data.ownUserId } ?: call.callerId
+                            val partnerName = data.users.find { it.id == partnerId }?.name
+                                ?: callChannel?.name?.removePrefix("DM - ") ?: ""
+                            voiceViewModel.joinCallChannel(
+                                call.channelId,
+                                context,
+                                partnerName,
+                                call.isVideo
+                            )
+                        }
+                    } else if (activeCallChannelId != null) {
+                        val leftChannelId = activeCallChannelId
+                        activeCallChannelId = null
+                        if (SharkordClient.voiceEngine.currentChannelId == leftChannelId ||
+                            voiceUiState.activeVoiceChannelId == leftChannelId ||
+                            voiceUiState.isConnectingToVoice
+                        ) {
+                            voiceViewModel.leaveVoiceChannel(context)
+                        }
+                    }
+                }
 
                 val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
                 val density = LocalDensity.current
@@ -352,7 +453,8 @@ fun HomeScreen(
                             activeChannel?.name ?: ""
                         }
 
-                        if (activeChannel?.isVoice == true) {
+                        val isActiveDmCall = activeCall?.channelId == activeChannelId
+                        if (activeChannel?.isVoice == true || isActiveDmCall) {
                             val channelUsers = data.voiceMap?.get(activeChannelId.toString())?.users ?: emptyMap()
                             val currentState = channelUsers[data.ownUserId.toString()]
                             val isMuted = currentState?.micMuted ?: true
@@ -543,7 +645,13 @@ fun HomeScreen(
                                         remoteVideoTracks = voiceUiState.remoteVideoTracks,
                                         eglBaseContext = voiceUiState.eglBaseContext,
                                         ownUserId = data.ownUserId,
-                                        onDisconnectClick = { voiceViewModel.leaveVoiceChannel(context) },
+                                        onDisconnectClick = {
+                                            if (isActiveDmCall) {
+                                                viewModel.endCall(activeChannelId)
+                                            } else {
+                                                voiceViewModel.leaveVoiceChannel(context)
+                                            }
+                                        },
                                         onConnectClick = { 
                                             val neededPermissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
                                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -745,6 +853,20 @@ fun HomeScreen(
                                 },
                                 onUserClick = { userId -> viewModel.showProfileSheet(userId) },
                                 onChannelClick = { chId -> viewModel.selectChannel(chId) },
+                                onStartVoiceCall = if (isDm && otherUser != null) {
+                                    {
+                                        requestCallPermissions("voice") {
+                                            viewModel.startCall(activeChannelId, "voice")
+                                        }
+                                    }
+                                } else null,
+                                onStartVideoCall = if (isDm && otherUser != null) {
+                                    {
+                                        requestCallPermissions("video") {
+                                            viewModel.startCall(activeChannelId, "video")
+                                        }
+                                    }
+                                } else null,
                                 modifier = Modifier
                                     .then(
                                         if (isTablet) {
@@ -1390,6 +1512,48 @@ fun HomeScreen(
                         animatedVisibilityScope = this@AnimatedVisibility
                     )
                 }
+                // incoming call dialog (blocks interaction until accepted or declined)
+                if (incomingCall != null) {
+                    val caller = data.users.find { it.id == incomingCall.callerId }
+                    IncomingCallDialog(
+                        call = incomingCall,
+                        caller = caller,
+                        callerName = caller?.name ?: stringResource(id = R.string.common_unknownUser),
+                        isBusy = uiState.pendingCallActionChannelId == incomingCall.channelId,
+                        onAccept = {
+                            requestCallPermissions(incomingCall.type) {
+                                viewModel.acceptCall(incomingCall.channelId)
+                            }
+                        },
+                        onDecline = {
+                            viewModel.declineCall(incomingCall.channelId)
+                        }
+                    )
+                }
+
+                // outgoing call banner (while the call is still ringing)
+                if (outgoingCall != null) {
+                    val callee = data.users.find { it.id == outgoingCall.calleeId }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(3f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        OutgoingCallBanner(
+                            call = outgoingCall,
+                            callee = callee,
+                            calleeName = callee?.name ?: stringResource(id = R.string.common_unknownUser),
+                            isBusy = uiState.pendingCallActionChannelId == outgoingCall.channelId,
+                            onCancel = { viewModel.cancelCall(outgoingCall.channelId) },
+                            modifier = Modifier
+                                .padding(top = 48.dp)
+                                .padding(horizontal = 12.dp)
+                                .widthIn(max = 480.dp)
+                        )
+                    }
+                }
+
                 } // closes SharedTransitionLayout
             } // closes uiState.serverData != null
         } // closes when

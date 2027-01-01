@@ -453,6 +453,23 @@ data class ModViewData(
     val messages: List<Message>,
     val storage: StorageData
 )
+// calls (direct message voice/video calls)
+
+// matches TCall in packages/shared/src/types.ts
+data class Call(
+    val channelId: Int,
+    val callerId: Int,
+    val calleeId: Int,
+    val type: String = "voice",
+    val startedAt: Long = 0L
+) {
+    val isVideo: Boolean
+        get() = type == "video"
+
+    val isVoice: Boolean
+        get() = type == "voice"
+}
+
 // voice Map
 
 data class ServerChannelVoiceState(
@@ -495,6 +512,7 @@ data class JoinServerData(
     val emojis: List<Emoji>? = null,
     val publicSettings: PublicSettings? = null,
     val voiceMap: VoiceMap? = null,
+    val calls: List<Call>? = null,
     val readStates: Map<String, Int>? = null,
     val channelPermissions: Map<String, Any>? = null,
     val showWelcomeDialog: Boolean = false

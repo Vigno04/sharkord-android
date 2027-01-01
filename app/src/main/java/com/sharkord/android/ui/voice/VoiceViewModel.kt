@@ -250,7 +250,19 @@ class VoiceViewModel : ViewModel() {
         }
     }
 
-    fun joinVoiceChannel(channelId: Int, context: Context, channelName: String) {
+    // used for direct message calls: avoids duplicate joins and optionally enables the camera
+    fun joinCallChannel(channelId: Int, context: Context, channelName: String, video: Boolean) {
+        val state = _uiState.value
+        if (state.activeVoiceChannelId == channelId || state.isConnectingToVoice) return
+        joinVoiceChannel(channelId, context, channelName, autoEnableCamera = video)
+    }
+
+    fun joinVoiceChannel(
+        channelId: Int,
+        context: Context,
+        channelName: String,
+        autoEnableCamera: Boolean = false
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isConnectingToVoice = true) }
             try {
@@ -296,6 +308,9 @@ class VoiceViewModel : ViewModel() {
                                 isConnectingToVoice = false,
                                 eglBaseContext = SharkordClient.voiceEngine.eglBaseContext
                             ) 
+                        }
+                        if (autoEnableCamera && !_uiState.value.cameraEnabled) {
+                            toggleCamera(context)
                         }
                     } else {
                         _uiState.update { it.copy(isConnectingToVoice = false) }
