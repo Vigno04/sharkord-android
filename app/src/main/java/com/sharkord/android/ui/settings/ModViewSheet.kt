@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.components.rememberCopyRecoveryCode
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Gavel
@@ -58,7 +59,10 @@ fun ModViewSheet(
     val isLoading = uiState.isModViewLoading
     val screen = uiState.modViewScreen
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -81,7 +85,7 @@ fun ModViewSheet(
                     Text(stringResource(R.string.settings_moderateUserMenu), color = SharkordTheme.colors.foregroundText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 } else {
                     IconButton(onClick = { viewModel.setModViewScreen(ModViewScreen.MAIN) }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = SharkordTheme.colors.foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SharkordTheme.colors.foregroundText)
                     }
                 }
                 IconButton(onClick = onDismissRequest) {
@@ -152,8 +156,7 @@ private fun ModViewHeader(
     var showResetCodeConfirmDialog by remember { mutableStateOf(false) }
     var wipeData by remember { mutableStateOf(false) }
     var reasonInput by remember { mutableStateOf("") }
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val copyRecoveryCode = rememberCopyRecoveryCode()
 
     val ownUserId = uiState.serverData?.ownUserId
     val ownUser = uiState.serverData?.users?.find { it.id == ownUserId }
@@ -207,8 +210,7 @@ private fun ModViewHeader(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(resetCode))
-                    android.widget.Toast.makeText(context, context.getString(R.string.common_copied), android.widget.Toast.LENGTH_SHORT).show()
+                    copyRecoveryCode(resetCode)
                 }) { Text(stringResource(R.string.common_copy)) }
             },
             dismissButton = {

@@ -10,11 +10,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,7 +48,10 @@ fun MembersBottomSheet(
     val primaryText = colors.primaryText
     val foregroundText = colors.foregroundText
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -83,7 +87,7 @@ fun MembersBottomSheet(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Divider(color = foregroundText.copy(alpha = 0.1f))
+            HorizontalDivider(color = foregroundText.copy(alpha = 0.1f))
 
             if (users.isEmpty()) {
                 Box(

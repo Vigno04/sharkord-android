@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.Block
@@ -62,7 +62,10 @@ fun ProfileBottomSheet(
     val primaryText = colors.primaryText
     val foregroundText = colors.foregroundText
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -159,7 +162,7 @@ fun ProfileBottomSheet(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Divider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
+                    HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
 
                     if (!currentUser?.bio.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -277,7 +280,7 @@ fun ProfileBottomSheet(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                                Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(stringResource(R.string.chat_chatPrivately))
                             }

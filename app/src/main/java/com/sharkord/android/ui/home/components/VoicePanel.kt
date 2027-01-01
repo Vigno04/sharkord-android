@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.ScreenShare
+import androidx.compose.material.icons.automirrored.filled.StopScreenShare
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -292,7 +295,7 @@ val colors = SharkordTheme.colors
             }
             
             Icon(
-                Icons.Default.VolumeUp,
+                Icons.AutoMirrored.Filled.VolumeUp,
                 contentDescription = null,
                 tint = colors.foregroundText,
                 modifier = Modifier.size(20.dp)
@@ -323,7 +326,7 @@ val colors = SharkordTheme.colors
                     } else if (currentDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                         Icon(Icons.Default.Hearing, contentDescription = "Earpiece", tint = colors.foregroundText)
                     } else {
-                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
                     }
                 }
                 DropdownMenu(
@@ -359,7 +362,7 @@ val colors = SharkordTheme.colors
                                 } else if (device.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                                     Icon(Icons.Default.Hearing, contentDescription = null, tint = colors.foregroundText)
                                 } else {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = null, tint = colors.foregroundText)
+                                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = colors.foregroundText)
                                 }
                             },
                             text = { 
@@ -659,7 +662,7 @@ val colors = SharkordTheme.colors
                             shape = CircleShape,
                             modifier = Modifier.size(56.dp)
                         ) {
-                            Icon(if (!isScreenSharing) Icons.Default.ScreenShare else Icons.Default.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
+                            Icon(if (!isScreenSharing) Icons.AutoMirrored.Filled.ScreenShare else Icons.AutoMirrored.Filled.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
                         }
 
                         // voice reaction
@@ -742,7 +745,7 @@ val colors = SharkordTheme.colors
             }
             
             Icon(
-                Icons.Default.VolumeUp,
+                Icons.AutoMirrored.Filled.VolumeUp,
                 contentDescription = null,
                 tint = colors.foregroundText,
                 modifier = Modifier.padding(end = if (isLandscape) 0.dp else 8.dp).size(20.dp)
@@ -779,7 +782,7 @@ val colors = SharkordTheme.colors
                     } else if (currentDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                         Icon(Icons.Default.Hearing, contentDescription = "Earpiece", tint = colors.foregroundText)
                     } else {
-                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
                     }
                 }
                 DropdownMenu(
@@ -815,7 +818,7 @@ val colors = SharkordTheme.colors
                                 } else if (device.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                                     Icon(Icons.Default.Hearing, contentDescription = null, tint = colors.foregroundText)
                                 } else {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = null, tint = colors.foregroundText)
+                                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = colors.foregroundText)
                                 }
                             },
                             text = { 
@@ -1112,7 +1115,7 @@ val colors = SharkordTheme.colors
                             shape = CircleShape,
                             modifier = Modifier.size(56.dp)
                         ) {
-                            Icon(if (!isScreenSharing) Icons.Default.ScreenShare else Icons.Default.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
+                            Icon(if (!isScreenSharing) Icons.AutoMirrored.Filled.ScreenShare else Icons.AutoMirrored.Filled.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
                         }
 
                         // voice reaction

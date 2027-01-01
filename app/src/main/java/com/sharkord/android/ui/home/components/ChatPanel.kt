@@ -1,5 +1,8 @@
 package com.sharkord.android.ui.home.components
 
+import com.sharkord.android.ui.components.resetText
+import androidx.compose.foundation.text.input.TextFieldState
+import kotlinx.coroutines.flow.drop
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -33,8 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.text.HtmlCompat
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -151,7 +152,7 @@ fun ChatPanel(
         )
     }
     val coroutineScope = rememberCoroutineScope()
-    var inputText by remember(channelId) { mutableStateOf(TextFieldValue("")) }
+    val inputText = remember(channelId) { TextFieldState() }
 
     val ownUserId = uiState.ownUserId
 
@@ -235,14 +236,17 @@ fun ChatPanel(
     }
 
     // edit mode: populate input field
-    LaunchedEffect(uiState.editingMessage) {
+    LaunchedEffect(inputText, uiState.editingMessage) {
         val editing = uiState.editingMessage
         if (editing != null) {
             val text = com.sharkord.android.utils.MessageHtmlUtils.toEditableText(editing.content)
-            inputText = TextFieldValue(text = text, selection = TextRange(text.length))
+            inputText.resetText(text)
         } else {
-            inputText = TextFieldValue("")
+            inputText.resetText()
         }
+
+        // Ignore the initial draft. Keyboard input, completions and emoji all edit this state.
+        snapshotFlow { inputText.text.toString() }.drop(1).collect { viewModel.onType(it) }
     }
 
     // The spacer after the last message always fits, even when the message does not.
@@ -623,10 +627,6 @@ fun ChatPanel(
                 customEmojis = customEmojis,
                 uiState = uiState,
                 inputText = inputText,
-                onInputTextChanged = { textVal ->
-                    inputText = textVal
-                    viewModel.onType(textVal.text)
-                },
                 onSend = { text ->
                     val editing = uiState.editingMessage
                     
@@ -649,11 +649,11 @@ fun ChatPanel(
 
                     if (editing != null) {
                         viewModel.submitEdit(editing.id, processedText) {
-                            inputText = TextFieldValue("")
+                            inputText.resetText()
                         }
                     } else {
                         viewModel.sendMessage(processedText) {
-                            inputText = TextFieldValue("")
+                            inputText.resetText()
                         }
                     }
                 },
@@ -692,7 +692,7 @@ fun ChatPanel(
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
-                        Divider(color = SharkordTheme.colors.cardColor)
+                        HorizontalDivider(color = SharkordTheme.colors.cardColor)
                         
                         Row(
                             modifier = Modifier
@@ -760,10 +760,6 @@ fun ChatPanel(
                 onCloseEmojiPicker = { isEmojiPickerOpen = false },
                 customEmojis = customEmojis,
                 inputText = inputText,
-                onInputTextChanged = { textVal ->
-                    inputText = textVal
-                },
-                onType = { text -> viewModel.onType(text) },
                 isAtBottom = isAtBottom && !isJumping,
                 bottomIndex = bottomIndex,
                 listState = listState,

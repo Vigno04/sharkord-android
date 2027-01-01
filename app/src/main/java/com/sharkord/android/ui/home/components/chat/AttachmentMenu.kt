@@ -8,7 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,7 +51,7 @@ fun AttachmentMenu(
             color = Color(0xFF9C27B0)
         )
         AttachmentMenuItem(
-            icon = Icons.Default.InsertDriveFile,
+            icon = Icons.AutoMirrored.Filled.InsertDriveFile,
             label = "Files",
             onClick = onFilesClick,
             color = Color(0xFF2196F3)

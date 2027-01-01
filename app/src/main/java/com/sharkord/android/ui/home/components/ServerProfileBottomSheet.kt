@@ -45,7 +45,10 @@ fun ServerProfileBottomSheet(
     val primaryText = colors.primaryText
     val foregroundText = colors.foregroundText
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -103,7 +106,7 @@ fun ServerProfileBottomSheet(
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Divider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
+                    HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
 
                     if (!serverDescription.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(16.dp))

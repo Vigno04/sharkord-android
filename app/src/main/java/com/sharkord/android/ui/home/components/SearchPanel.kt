@@ -28,7 +28,7 @@ import com.sharkord.android.data.model.UnifiedFileResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -118,7 +118,7 @@ fun SearchPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onDismissRequest) {
-                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.settings_goBack), tint = foregroundText)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.settings_goBack), tint = foregroundText)
             }
             Spacer(modifier = Modifier.width(4.dp))
             OutlinedTextField(

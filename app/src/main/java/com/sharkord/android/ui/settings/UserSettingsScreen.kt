@@ -1,5 +1,7 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.components.rememberCopyRecoveryCode
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.content.Context
 import android.content.Intent
@@ -31,7 +33,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -593,10 +594,10 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
         }
     }
     
-    val availableScreenShareFpsList = remember {
+    val display = androidx.compose.ui.platform.LocalView.current.display
+    val availableScreenShareFpsList = remember(display) {
         try {
-            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
-            val maxRefreshRate = windowManager.defaultDisplay.refreshRate.toInt()
+            val maxRefreshRate = display?.refreshRate?.toInt() ?: 60
             val fpsList = mutableListOf(maxRefreshRate, 120, 60, 30, 15)
             fpsList.filter { it <= maxRefreshRate }.distinct().sortedDescending()
         } catch (e: Exception) {
@@ -974,22 +975,20 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
 
 @Composable
 fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregroundText: Color, primaryText: Color, accentColor: Color) {
-    val current by viewModel.currentPassword.collectAsState()
-    val new by viewModel.newPassword.collectAsState()
-    val confirm by viewModel.confirmNewPassword.collectAsState()
-    val recoveryPassword by viewModel.recoveryCodePassword.collectAsState()
+    val current = viewModel.currentPassword
+    val new = viewModel.newPassword
+    val confirm = viewModel.confirmNewPassword
+    val recoveryPassword = viewModel.recoveryCodePassword
     val generatedRecoveryCode by viewModel.generatedRecoveryCode.collectAsState()
     val isGeneratingRecoveryCode by viewModel.isGeneratingRecoveryCode.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
-    val context = LocalContext.current
+    val copyRecoveryCode = rememberCopyRecoveryCode()
     
     SettingsSection(title = stringResource(com.sharkord.android.R.string.settings_passwordTitle), cardColor = cardColor, foregroundText = foregroundText) {
-        OutlinedTextField(
-            value = current,
-            onValueChange = { viewModel.currentPassword.value = it },
+        OutlinedSecureTextField(
+            state = current,
             label = { Text(stringResource(R.string.settings_currentPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -997,11 +996,10 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             )
         )
         Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = new,
-            onValueChange = { viewModel.newPassword.value = it },
+        OutlinedSecureTextField(
+            state = new,
             label = { Text(stringResource(R.string.settings_newPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -1009,11 +1007,10 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             )
         )
         Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = confirm,
-            onValueChange = { viewModel.confirmNewPassword.value = it },
+        OutlinedSecureTextField(
+            state = confirm,
             label = { Text(stringResource(R.string.settings_confirmNewPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -1025,7 +1022,7 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             onClick = { viewModel.updatePassword() },
             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
             modifier = Modifier.align(Alignment.End),
-            enabled = !uiState.isSavingPassword && current.isNotEmpty() && new.isNotEmpty() && confirm.isNotEmpty()
+            enabled = !uiState.isSavingPassword && current.text.isNotEmpty() && new.text.isNotEmpty() && confirm.text.isNotEmpty()
         ) {
             if (uiState.isSavingPassword) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SharkordTheme.colors.foregroundText)
@@ -1063,8 +1060,7 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
                     )
                     OutlinedButton(
                         onClick = {
-                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(generatedRecoveryCode!!))
-                            android.widget.Toast.makeText(context, context.getString(R.string.common_copied), android.widget.Toast.LENGTH_SHORT).show()
+                            copyRecoveryCode(generatedRecoveryCode!!)
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1075,11 +1071,10 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        OutlinedTextField(
-            value = recoveryPassword,
-            onValueChange = { viewModel.recoveryCodePassword.value = it },
+        OutlinedSecureTextField(
+            state = recoveryPassword,
             label = { Text(stringResource(R.string.settings_currentPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -1091,7 +1086,7 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             onClick = { viewModel.generateRecoveryCode() },
             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
             modifier = Modifier.align(Alignment.End),
-            enabled = !isGeneratingRecoveryCode && recoveryPassword.isNotEmpty()
+            enabled = !isGeneratingRecoveryCode && recoveryPassword.text.isNotEmpty()
         ) {
             if (isGeneratingRecoveryCode) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SharkordTheme.colors.foregroundText)
@@ -1465,10 +1460,11 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
             Text(displaySize, color = accentColor, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
+        val sliderState = rememberSliderState(trackRange = 50f..10000f)
+        sliderState.value = maxDiskCacheMb.toFloat()
         Slider(
-            value = maxDiskCacheMb.toFloat(),
+            state = sliderState,
             onValueChange = { viewModel.saveMaxDiskCacheMb(it.toInt()) },
-            valueRange = 50f..10000f,
             colors = SliderDefaults.colors(
                 thumbColor = accentColor,
                 activeTrackColor = accentColor,

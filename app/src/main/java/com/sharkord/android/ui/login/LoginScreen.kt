@@ -1,5 +1,8 @@
 package com.sharkord.android.ui.login
 
+import com.sharkord.android.ui.components.resetText
+import com.sharkord.android.ui.components.rememberCopyRecoveryCode
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
@@ -11,7 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Fingerprint
@@ -22,7 +24,6 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,8 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -523,31 +522,25 @@ fun LoginScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        OutlinedTextField(
-                            value = viewModel.newPasswordInput,
-                            onValueChange = { viewModel.newPasswordInput = it },
+                        OutlinedSecureTextField(
+                            state = viewModel.newPasswordInput,
                             label = { Text(stringResource(id = R.string.settings_newPasswordLabel)) },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = primaryText.copy(alpha = 0.8f)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            textObfuscationMode = TextObfuscationMode.Hidden,
                             shape = fieldShape,
                             colors = fieldColors,
-                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        OutlinedTextField(
-                            value = viewModel.confirmNewPasswordInput,
-                            onValueChange = { viewModel.confirmNewPasswordInput = it },
+                        OutlinedSecureTextField(
+                            state = viewModel.confirmNewPasswordInput,
                             label = { Text(stringResource(id = R.string.settings_confirmNewPasswordLabel)) },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = primaryText.copy(alpha = 0.8f)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            textObfuscationMode = TextObfuscationMode.Hidden,
                             shape = fieldShape,
                             colors = fieldColors,
-                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -571,8 +564,8 @@ fun LoginScreen(
                             enabled = !viewModel.isLoading &&
                                 viewModel.identity.isNotBlank() &&
                                 viewModel.recoveryCodeInput.isNotBlank() &&
-                                viewModel.newPasswordInput.isNotBlank() &&
-                                viewModel.confirmNewPasswordInput.isNotBlank(),
+                                viewModel.newPasswordInput.text.isNotBlank() &&
+                                viewModel.confirmNewPasswordInput.text.isNotBlank(),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accentColor,
                                 contentColor = Color.White
@@ -609,7 +602,7 @@ fun LoginScreen(
                             )
                         }
                     } else if (viewModel.currentStep == LoginStep.SAVE_RECOVERY_CODE) {
-                        val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+                        val copyRecoveryCode = rememberCopyRecoveryCode()
                         val code = viewModel.issuedRecoveryCode.orEmpty()
 
                         Text(
@@ -643,12 +636,7 @@ fun LoginScreen(
 
                         OutlinedButton(
                             onClick = {
-                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(code))
-                                android.widget.Toast.makeText(
-                                    context,
-                                    context.getString(R.string.common_copied),
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
+                                copyRecoveryCode(code)
                             },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -692,9 +680,8 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         // password Input
-                        OutlinedTextField(
-                            value = viewModel.password,
-                            onValueChange = { viewModel.password = it },
+                        OutlinedSecureTextField(
+                            state = viewModel.password,
                             label = { Text(stringResource(id = R.string.connect_passwordLabel)) },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = primaryText.copy(alpha = 0.8f)) },
                             trailingIcon = {
@@ -706,11 +693,9 @@ fun LoginScreen(
                                     )
                                 }
                             },
-                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                             shape = fieldShape,
                             colors = fieldColors,
-                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -812,7 +797,7 @@ fun LoginScreen(
                                                         val creds = SharkordClient.session.getBiometricCredentials()
                                                         if (creds != null) {
                                                             viewModel.identity = creds.first
-                                                            viewModel.password = creds.second
+                                                            viewModel.password.resetText(creds.second)
                                                             viewModel.onLoginClick(context, onLoginSuccess, isBiometric = true)
                                                         }
                                                     }

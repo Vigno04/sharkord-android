@@ -392,10 +392,12 @@ fun StorageSizeControl(
         val currentUnit = (value / unitDivider).toFloat().coerceIn(minUnit, safeMaxUnit)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val range = minUnit..safeMaxUnit
+            val sliderState = remember(range) { SliderState(currentUnit, trackRange = range) }
+            sliderState.value = currentUnit
             Slider(
-                value = currentUnit,
+                state = sliderState,
                 onValueChange = { onValueChange((it.toLong() * unitDivider)) },
-                valueRange = minUnit..safeMaxUnit,
                 enabled = enabled,
                 colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor),
                 modifier = Modifier.weight(1f)
@@ -514,10 +516,12 @@ fun SliderControl(
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val range = min.toFloat()..max.toFloat()
+            val sliderState = remember(range) { SliderState(value.toFloat(), trackRange = range) }
+            sliderState.value = value.toFloat()
             Slider(
-                value = value.toFloat(),
+                state = sliderState,
                 onValueChange = { onValueChange(it.toLong()) },
-                valueRange = min.toFloat()..max.toFloat(),
                 enabled = enabled,
                 colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor),
                 modifier = Modifier.weight(1f)
