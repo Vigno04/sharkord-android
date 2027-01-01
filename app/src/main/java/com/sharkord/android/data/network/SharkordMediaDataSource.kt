@@ -37,6 +37,7 @@ object SharkordMediaDataSource {
             .build()
     }
 
+    @UnstableApi
     @Volatile
     private var mediaCache: SimpleCache? = null
 
