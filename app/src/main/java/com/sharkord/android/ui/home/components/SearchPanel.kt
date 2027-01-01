@@ -16,8 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -75,12 +73,6 @@ fun SearchPanel(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    var isReady by remember { mutableStateOf(false) }
-    val contentOffset by animateDpAsState(
-        targetValue = if (isReady) 0.dp else 0.dp, // Reset offset because sharedElement handles movement
-        animationSpec = tween(durationMillis = 300)
-    )
-
     // debounce logic
     LaunchedEffect(searchQuery) {
         if (searchQuery.isNotEmpty()) {
@@ -90,7 +82,6 @@ fun SearchPanel(
     }
 
     LaunchedEffect(Unit) {
-        isReady = true
         // small delay to ensure the bottom sheet is fully composed and
         // animated into view before requesting focus and showing the keyboard
         delay(100)
@@ -110,7 +101,6 @@ fun SearchPanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(y = contentOffset)
         ) {
             // header / Search Bar
         Row(
