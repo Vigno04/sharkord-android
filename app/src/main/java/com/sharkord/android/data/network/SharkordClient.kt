@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.sharkord.android.SharkordApplication
 import com.sharkord.android.data.session.SessionManager
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -155,7 +156,7 @@ object SharkordClient {
         if (this::applicationContext.isInitialized) return
         applicationContext = context.applicationContext
         session = SessionManager(applicationContext)
-        voiceEngine = VoiceEngine(applicationContext, webSocket)
+        voiceEngine = VoiceEngine(SharkordApplication.instance, webSocket)
         com.sharkord.android.utils.NotificationHelper.createNotificationChannel(applicationContext)
     }
 
