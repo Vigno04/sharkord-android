@@ -163,12 +163,10 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
     }
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent?.let { 
-            setIntent(it)
-            handleIntent(it) 
-        }
+        setIntent(intent)
+        handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent) {
