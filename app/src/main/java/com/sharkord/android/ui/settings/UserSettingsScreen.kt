@@ -1138,7 +1138,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
     }
 
     // helper to schedule work
-    val updateWorkManager = { freq: String ->
+    val updateWorkManager: (String) -> Unit = { freq ->
         if (freq != "Off") checkAndRequestPermission()
         val workManager = androidx.work.WorkManager.getInstance(context)
         when (freq) {

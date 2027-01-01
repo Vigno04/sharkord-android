@@ -155,7 +155,7 @@ fun ChatInputBar(
     var isAttachmentMenuOpen by remember { mutableStateOf(false) }
     var showCameraCapture by remember { mutableStateOf(false) }
 
-    val startRecording = {
+    val startRecording: () -> Unit = {
         try {
             val file = java.io.File(context.cacheDir, "voice_note_${System.currentTimeMillis()}.m4a")
             audioFilepath = file.absolutePath
@@ -215,7 +215,7 @@ fun ChatInputBar(
         }
     }
 
-    val cancelRecording = {
+    val cancelRecording: () -> Unit = {
         try {
             mediaRecorder?.apply {
                 stop()

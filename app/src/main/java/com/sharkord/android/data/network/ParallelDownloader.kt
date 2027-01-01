@@ -113,21 +113,16 @@ object ParallelDownloader {
         return try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful || response.code == 206) {
-                    val body = response.body
-                    if (body != null) {
-                        RandomAccessFile(destFile, "rw").use { raf ->
-                            raf.seek(start)
-                            val inputStream = body.byteStream()
-                            val buffer = ByteArray(8192)
-                            var read: Int
-                            while (inputStream.read(buffer).also { read = it } != -1) {
-                                raf.write(buffer, 0, read)
-                            }
+                    RandomAccessFile(destFile, "rw").use { raf ->
+                        raf.seek(start)
+                        val inputStream = response.body.byteStream()
+                        val buffer = ByteArray(8192)
+                        var read: Int
+                        while (inputStream.read(buffer).also { read = it } != -1) {
+                            raf.write(buffer, 0, read)
                         }
-                        true
-                    } else {
-                        false
                     }
+                    true
                 } else {
                     false
                 }
@@ -175,24 +170,19 @@ object ParallelDownloader {
         return@withContext try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful || response.code == 206) {
-                    val body = response.body
-                    if (body != null) {
-                        val input = body.byteStream()
-                        destFile.outputStream().use { out ->
-                            val buffer = ByteArray(8192)
-                            var total = 0L
-                            while (total < bytesToDownload) {
-                                val toRead = minOf(buffer.size.toLong(), bytesToDownload - total).toInt()
-                                val read = input.read(buffer, 0, toRead)
-                                if (read == -1) break
-                                out.write(buffer, 0, read)
-                                total += read
-                            }
+                    val input = response.body.byteStream()
+                    destFile.outputStream().use { out ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (total < bytesToDownload) {
+                            val toRead = minOf(buffer.size.toLong(), bytesToDownload - total).toInt()
+                            val read = input.read(buffer, 0, toRead)
+                            if (read == -1) break
+                            out.write(buffer, 0, read)
+                            total += read
                         }
-                        true
-                    } else {
-                        false
                     }
+                    true
                 } else if (response.code == 416) {
                     // if the file is smaller than the requested range, some servers return 416
                     response.close()
