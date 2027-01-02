@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +90,7 @@ fun HomeScreen(
     val accentColor = colors.accentColor
 
     // main container
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(bgColor),
@@ -130,13 +129,13 @@ fun HomeScreen(
             }
 
             uiState.serverData != null -> {
+                // Use the width available after Scaffold padding for both panels and swipe anchors.
+                val screenWidthPx = constraints.maxWidth.toFloat()
+                val screenWidthDp = maxWidth
                 androidx.compose.animation.SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                     val sharedTransitionScope = this
                     val data = uiState.serverData!!
 
-                val windowInfo = LocalWindowInfo.current
-                val screenWidthPx = windowInfo.containerSize.width.toFloat()
-                val screenWidthDp = windowInfo.containerDpSize.width
                 val density = LocalDensity.current
                 
                 val isTablet = screenWidthDp >= 600.dp
@@ -1375,7 +1374,7 @@ fun HomeScreen(
                 } // closes SharedTransitionLayout
             } // closes uiState.serverData != null
         } // closes when
-    } // closes Box(78)
+    } // closes BoxWithConstraints
 } // closes HomeScreen
 }
 
