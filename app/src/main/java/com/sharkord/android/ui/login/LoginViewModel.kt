@@ -1,5 +1,7 @@
 package com.sharkord.android.ui.login
 
+import com.sharkord.android.ui.components.resetText
+import androidx.compose.foundation.text.input.TextFieldState
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -28,13 +30,13 @@ class LoginViewModel : ViewModel() {
 
     var serverUrl by mutableStateOf("")
     var identity by mutableStateOf("")
-    var password by mutableStateOf("")
+    val password = TextFieldState()
     var autoLogin by mutableStateOf(false)
 
     // account recovery fields
     var recoveryCodeInput by mutableStateOf("")
-    var newPasswordInput by mutableStateOf("")
-    var confirmNewPasswordInput by mutableStateOf("")
+    val newPasswordInput = TextFieldState()
+    val confirmNewPasswordInput = TextFieldState()
     var issuedRecoveryCode by mutableStateOf<String?>(null)
     
     var isLoading by mutableStateOf(false)
@@ -195,7 +197,7 @@ class LoginViewModel : ViewModel() {
 
     // step 2: User taps "Connect" with identity + password
     fun onLoginClick(context: Context, onSuccess: () -> Unit, isBiometric: Boolean = false) {
-        if (serverUrl.isBlank() || identity.isBlank() || password.isBlank()) {
+        if (serverUrl.isBlank() || identity.isBlank() || password.text.isBlank()) {
             errorMessage = context.getString(R.string.settings_errorBadge)
             return
         }
@@ -207,7 +209,7 @@ class LoginViewModel : ViewModel() {
             repository.login(
                 serverUrl = serverUrl,
                 identity = identity,
-                password = password,
+                password = password.text.toString(),
                 autoLogin = autoLogin
             ).fold(
                 onSuccess = { response ->
@@ -234,7 +236,7 @@ class LoginViewModel : ViewModel() {
                     } else if (isBiometric) {
                         errorMessage = "Credenziali scadute o errate. Effettua il login manualmente."
                         SharkordClient.session.clearBiometricCredentials()
-                        password = ""
+                        password.resetText()
                     } else {
                         errorMessage = error.message ?: context.getString(R.string.settings_errorBadge)
                     }
@@ -245,7 +247,7 @@ class LoginViewModel : ViewModel() {
 
     fun onBiometricSaveAnswer(save: Boolean) {
         if (save) {
-            SharkordClient.session.saveBiometricCredentials(identity, password)
+            SharkordClient.session.saveBiometricCredentials(identity, password.text.toString())
         }
         showBiometricSavePrompt = false
         pendingSuccessAction?.invoke()
@@ -255,8 +257,8 @@ class LoginViewModel : ViewModel() {
     fun openForgotPassword() {
         errorMessage = null
         recoveryCodeInput = ""
-        newPasswordInput = ""
-        confirmNewPasswordInput = ""
+        newPasswordInput.resetText()
+        confirmNewPasswordInput.resetText()
         currentStep = LoginStep.FORGOT_PASSWORD
     }
 
@@ -266,11 +268,12 @@ class LoginViewModel : ViewModel() {
     }
 
     fun onResetPasswordClick(context: Context, onSuccess: () -> Unit) {
-        if (identity.isBlank() || recoveryCodeInput.isBlank() || newPasswordInput.isBlank()) {
+        val newPassword = newPasswordInput.text.toString()
+        if (identity.isBlank() || recoveryCodeInput.isBlank() || newPassword.isBlank()) {
             errorMessage = context.getString(R.string.settings_errorBadge)
             return
         }
-        if (newPasswordInput != confirmNewPasswordInput) {
+        if (newPassword != confirmNewPasswordInput.text.toString()) {
             errorMessage = context.getString(R.string.connect_passwordsDoNotMatch)
             return
         }
@@ -283,12 +286,12 @@ class LoginViewModel : ViewModel() {
                 serverUrl = serverUrl,
                 identity = identity.trim(),
                 code = recoveryCodeInput.trim(),
-                password = newPasswordInput,
+                password = newPassword,
                 autoLogin = autoLogin
             ).fold(
                 onSuccess = { response ->
                     isLoading = false
-                    password = newPasswordInput
+                    password.resetText(newPassword)
                     loginSuccess = true
                     val newCode = response.recoveryCode
                     if (!newCode.isNullOrBlank()) {

@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -35,7 +37,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,7 +86,7 @@ fun EmojiPicker(
     customEmojis: List<com.sharkord.android.data.model.Emoji> = emptyList(),
     onCustomEmojiSelected: ((emoji: com.sharkord.android.data.model.Emoji) -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val gridState = rememberLazyGridState()
     // remember a CoroutineScope to be able to launch
     val coroutineScope = rememberCoroutineScope()
@@ -319,8 +322,7 @@ internal fun EmojiPickerContent(
 
 @Composable
 private fun EmojiSearchBar(
-    value: String,
-    onValueChange: (value: String) -> Unit,
+    state: TextFieldState,
     colors: EmojiPickerColors,
     modifier: Modifier = Modifier,
 ) {
@@ -343,9 +345,8 @@ private fun EmojiSearchBar(
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp)
                 .testTag(TestTags.SEARCH_BAR),
-            value = value,
-            onValueChange = onValueChange,
-            decorationBox = { innerTextField ->
+            state = state,
+            decorator = { innerTextField ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -361,7 +362,7 @@ private fun EmojiSearchBar(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.CenterStart,
                             content = {
-                                if (value.isEmpty()) {
+                                if (state.text.isEmpty()) {
                                     Text(
                                         textAlign = TextAlign.Start,
                                         modifier = Modifier
@@ -380,7 +381,7 @@ private fun EmojiSearchBar(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Search
             ),
-            singleLine = true
+            lineLimits = TextFieldLineLimits.SingleLine
         )
     }
 }

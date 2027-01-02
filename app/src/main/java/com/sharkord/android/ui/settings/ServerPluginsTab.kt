@@ -2,7 +2,6 @@ package com.sharkord.android.ui.settings
 
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.sharkord.android.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import com.sharkord.android.data.model.MarketplaceEntry
 import com.sharkord.android.data.model.PluginInfo
 
@@ -635,10 +635,10 @@ fun PluginDetailsSheet(
                 Button(
                     onClick = {
                         try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(homepage))
+                            val intent = Intent(Intent.ACTION_VIEW, homepage.toUri())
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, context.getString(R.string.common_invalidUrl), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, R.string.common_invalidUrl, Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = accentColor),

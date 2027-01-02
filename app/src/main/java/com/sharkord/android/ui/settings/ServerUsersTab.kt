@@ -26,13 +26,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import android.widget.Toast
 import androidx.compose.ui.res.stringResource
 import com.sharkord.android.R
 import com.sharkord.android.data.model.User
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ServerUsersTab(
@@ -73,7 +73,7 @@ fun ServerUsersTab(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(filteredUsers) { user ->
+            items(filteredUsers, key = { it.id }) { user ->
                 UserItemRow(
                     user = user,
                     onModerate = { viewModel.openModView(user.id) },
@@ -98,14 +98,14 @@ fun UserItemRow(
     primaryText: Color,
     accentColor: Color
 ) {
-    val dateFormatter = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault())
+    val dateFormatter = SimpleDateFormat("MMM d, yyyy HH:mm", LocalLocale.current.platformLocale)
     val joinDate = user.createdAt?.let { dateFormatter.format(Date(it)) } ?: "Unknown"
     val context = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var wipeData by remember { mutableStateOf(false) }
 
     if (showDeleteDialog) {
+        var wipeData by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(R.string.settings_deleteUserTitle, user.name)) },

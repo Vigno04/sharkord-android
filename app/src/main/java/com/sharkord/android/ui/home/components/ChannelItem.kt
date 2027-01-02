@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.automirrored.filled.ScreenShare
@@ -65,7 +65,7 @@ fun ChannelItem(
     unreadCount: Int = 0,
     voiceUsers: List<VoiceUserDisplay> = emptyList()
 ) {
-    val icon = if (channel.isVoice) Icons.Default.VolumeUp else Icons.Default.Tag
+    val icon = if (channel.isVoice) Icons.AutoMirrored.Filled.VolumeUp else Icons.Default.Tag
     val bg = if (isSelected || isDragging) Color.White.copy(alpha = 0.08f) else Color.Transparent
     val tint = if (isSelected) foregroundText else SharkordTheme.colors.primaryText.copy(alpha = 0.6f)
     val textWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium

@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components.chat
 
+import com.sharkord.android.ui.components.rememberCameraAvailability
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,7 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,12 +39,14 @@ fun AttachmentMenu(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AttachmentMenuItem(
-            icon = Icons.Default.CameraAlt,
-            label = "Camera",
-            onClick = onCameraClick,
-            color = Color(0xFFE91E63)
-        )
+        if (rememberCameraAvailability()?.hasFrontOrBack == true) {
+            AttachmentMenuItem(
+                icon = Icons.Default.CameraAlt,
+                label = "Camera",
+                onClick = onCameraClick,
+                color = Color(0xFFE91E63)
+            )
+        }
         AttachmentMenuItem(
             icon = Icons.Default.PhotoLibrary,
             label = "Gallery",
@@ -51,7 +54,7 @@ fun AttachmentMenu(
             color = Color(0xFF9C27B0)
         )
         AttachmentMenuItem(
-            icon = Icons.Default.InsertDriveFile,
+            icon = Icons.AutoMirrored.Filled.InsertDriveFile,
             label = "Files",
             onClick = onFilesClick,
             color = Color(0xFF2196F3)

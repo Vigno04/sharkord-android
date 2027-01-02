@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.core.content.edit
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -37,9 +38,7 @@ fun ChatBottomPanel(
     isEmojiPickerOpen: Boolean,
     onCloseEmojiPicker: () -> Unit,
     customEmojis: List<Emoji>,
-    inputText: TextFieldValue,
-    onInputTextChanged: (TextFieldValue) -> Unit,
-    onType: (String) -> Unit,
+    inputText: TextFieldState,
     isAtBottom: Boolean,
     bottomIndex: Int,
     listState: LazyListState,
@@ -68,7 +67,7 @@ fun ChatBottomPanel(
             delay(250)
             if (storedKbAboveNavPx != imeAboveNavPx) {
                 storedKbAboveNavPx = imeAboveNavPx
-                prefs.edit().putInt("keyboard_height_above_nav", imeAboveNavPx).apply()
+                prefs.edit { putInt("keyboard_height_above_nav", imeAboveNavPx) }
             }
         }
     }
@@ -182,16 +181,7 @@ fun ChatBottomPanel(
                                 },
                                 onSearchTextChange = emojiViewModel::onSearchTextChanged,
                                 onEmojiSelected = { emoji ->
-                                    val currentText = inputText.text
-                                    val selection = inputText.selection
-                                    val insertPos = if (selection.start >= 0) selection.start else currentText.length
-                                    val textBefore = currentText.substring(0, insertPos)
-                                    val textAfter = currentText.substring(if (selection.end >= 0) selection.end else currentText.length)
-                                    val newText = textBefore + emoji.emoji + textAfter
-                                    val newSelection = androidx.compose.ui.text.TextRange(insertPos + emoji.emoji.length)
-                                    val newValue = TextFieldValue(newText, newSelection)
-                                    onInputTextChanged(newValue)
-                                    onType(newText)
+                                    inputText.insertChatText(emoji.emoji)
                                 },
                                 onAddToRecent = emojiViewModel::onAddToRecent
                             )
@@ -208,17 +198,7 @@ fun ChatBottomPanel(
                                     inactiveCategoryTint = textSecondary
                                 ),
                                 onEmojiSelected = { emoji ->
-                                    val currentText = inputText.text
-                                    val selection = inputText.selection
-                                    val insertPos = if (selection.start >= 0) selection.start else currentText.length
-                                    val textBefore = currentText.substring(0, insertPos)
-                                    val textAfter = currentText.substring(if (selection.end >= 0) selection.end else currentText.length)
-                                    val code = ":${emoji.name}:"
-                                    val newText = textBefore + code + textAfter
-                                    val newSelection = androidx.compose.ui.text.TextRange(insertPos + code.length)
-                                    val newValue = TextFieldValue(newText, newSelection)
-                                    onInputTextChanged(newValue)
-                                    onType(newText)
+                                    inputText.insertChatText(":${emoji.name}:")
                                 }
                             )
                         }

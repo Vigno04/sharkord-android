@@ -1,5 +1,8 @@
 package com.sharkord.android.ui.home.components
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +44,7 @@ fun CustomEmojiPickerContent(
     onEmojiSelected: (Emoji) -> Unit
 ) {
     val context = LocalContext.current
-    var searchQuery by remember { mutableStateOf("") }
+    val searchQuery = remember { TextFieldState() }
     var recentNames by remember { mutableStateOf(RecentEmojiPrefs.getRecentCustomEmojiNames(context)) }
 
     if (customEmojis.isEmpty()) {
@@ -78,7 +81,7 @@ fun CustomEmojiPickerContent(
         return
     }
 
-    val trimmedQuery = searchQuery.trim()
+    val trimmedQuery = searchQuery.text.toString().trim()
     val filteredEmojis = remember(customEmojis, trimmedQuery) {
         if (trimmedQuery.isEmpty()) {
             customEmojis
@@ -117,7 +120,7 @@ fun CustomEmojiPickerContent(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.weight(1f)) {
-                if (searchQuery.isEmpty()) {
+                if (searchQuery.text.isEmpty()) {
                     Text(
                         text = stringResource(id = R.string.settings_searchEmojisPlaceholder),
                         color = colors.searchBarIconTint,
@@ -125,9 +128,8 @@ fun CustomEmojiPickerContent(
                     )
                 }
                 BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
+                    state = searchQuery,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = TextStyle(
                         color = colors.searchBarTextColor,
                         fontSize = 13.sp
@@ -136,14 +138,14 @@ fun CustomEmojiPickerContent(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            if (searchQuery.isNotEmpty()) {
+            if (searchQuery.text.isNotEmpty()) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Clear",
                     tint = colors.searchBarIconTint,
                     modifier = Modifier
                         .size(16.dp)
-                        .clickable { searchQuery = "" }
+                        .clickable { searchQuery.clearText() }
                 )
             }
         }

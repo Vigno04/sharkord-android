@@ -1,6 +1,5 @@
 package com.sharkord.android.ui.home.components
 
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -45,10 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.get
+import androidx.core.net.toUri
 import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -102,7 +102,7 @@ object SharedExoPlayerManager {
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                         .build()
                     setAudioAttributes(audioAttributes, true)
-                    setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+                    setMediaItem(MediaItem.fromUri(url.toUri()))
                     if (autoPlay && waitForSurface) pendingAutoPlay.add(this)
                     playWhenReady = autoPlay && !waitForSurface
                     prepare()
@@ -197,19 +197,10 @@ internal fun RetainViewerPlayer(videoUrl: String) {
 @OptIn(UnstableApi::class)
 @Composable
 private fun PauseOnBackground(exoPlayer: ExoPlayer) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, exoPlayer) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                // pause() alone produces no event when playWhenReady is already false.
-                SharedExoPlayerManager.cancelPendingAutoPlay(exoPlayer)
-                exoPlayer.pause()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        // pause() alone produces no event when playWhenReady is already false.
+        SharedExoPlayerManager.cancelPendingAutoPlay(exoPlayer)
+        exoPlayer.pause()
     }
 }
 
@@ -428,13 +419,6 @@ internal fun CustomVideoPlayer(
         }
     }
 
-    val formatTime = { ms: Long ->
-        val totalSeconds = (ms.coerceAtLeast(0L)) / 1000
-        val minutes = totalSeconds / 60
-        val seconds = totalSeconds % 60
-        String.format("%d:%02d", minutes, seconds)
-    }
-
     val accentColor = SharkordTheme.colors.accentColor
     val displayedProgress = when {
         isSeeking -> seekFraction
@@ -490,6 +474,8 @@ internal fun CustomVideoPlayer(
         key(exoPlayer) {
             AndroidView(
                 factory = { ctx ->
+                    // AndroidView's factory provides no parent. Compose sizes the PlayerView with fillMaxSize().
+                    @Suppress("InflateParams")
                     val view = android.view.LayoutInflater.from(ctx)
                         .inflate(R.layout.view_custom_player, null, false) as PlayerView
                     view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -627,7 +613,7 @@ internal fun CustomVideoPlayer(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = formatTime(shownMs),
+                                text = formatMediaTime(shownMs / 1000),
                                 color = Color.White,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
@@ -719,7 +705,7 @@ internal fun CustomVideoPlayer(
 
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = formatTime(duration),
+                                text = formatMediaTime(duration / 1000),
                                 color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp
                             )
@@ -782,7 +768,7 @@ private fun sampleAmbientColors(bitmap: android.graphics.Bitmap): Triple<Color, 
         val y1 = endY.coerceIn(y0 + 1, h)
         for (y in y0 until y1) {
             for (x in 0 until w) {
-                val px = bitmap.getPixel(x, y)
+                val px = bitmap[x, y]
                 r += android.graphics.Color.red(px)
                 g += android.graphics.Color.green(px)
                 b += android.graphics.Color.blue(px)

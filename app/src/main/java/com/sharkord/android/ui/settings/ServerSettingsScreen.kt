@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Role
@@ -232,50 +232,28 @@ fun ServerGeneralTab(
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     
-    var showAvatarPicker by remember { mutableStateOf(false) }
-    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    var showLogoPicker by rememberSaveable { mutableStateOf(false) }
     
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let {
-            viewModel.uploadServerLogo(context, it)
-            showAvatarPicker = false
-        }
-    }
-    
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success && cameraUri != null) {
-            viewModel.uploadServerLogo(context, cameraUri!!)
-            showAvatarPicker = false
-        }
-    }
-    
-    fun openCamera() {
-        val file = createImageFile(context)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        cameraUri = uri
-        cameraLauncher.launch(uri)
+    fun uploadImage(uri: Uri) {
+        if (!showLogoPicker) return
+        viewModel.uploadServerLogo(context, uri)
+        showLogoPicker = false
     }
 
-    if (showAvatarPicker) {
+    val takePhoto = rememberTakePhotoLauncher(::uploadImage)
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { uploadImage(it) }
+    }
+
+    if (showLogoPicker) {
         ModalBottomSheet(
-            onDismissRequest = { showAvatarPicker = false },
+            onDismissRequest = { showLogoPicker = false },
             containerColor = cardColor
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.settings_updateServerLogo), color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { openCamera() }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = primaryText)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(R.string.settings_takePhoto), color = primaryText)
-                }
+                TakePhotoOption(primaryText, takePhoto)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { galleryLauncher.launch("image/*") }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -306,7 +284,7 @@ fun ServerGeneralTab(
                         .size(80.dp)
                         .clip(CircleShape)
                         .background(SharkordTheme.colors.cardColor)
-                        .clickable { showAvatarPicker = true },
+                        .clickable { showLogoPicker = true },
                     contentAlignment = Alignment.Center
                 ) {
                     val logoUrl = SharkordClient.currentServerLogoUrl
@@ -615,7 +593,10 @@ fun RoleEditor(
         "#FFFFFF", "#2B2B2B"
     )
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

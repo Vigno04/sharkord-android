@@ -1,6 +1,8 @@
 package com.sharkord.android.ui.home
 
 import android.util.Log
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sharkord.android.data.model.Message
@@ -503,16 +505,14 @@ class ChatViewModel : ViewModel() {
         }
 
         val request = okhttp3.Request.Builder().url(urlString).build()
-        val response = SharkordClient.okHttpClient.newCall(request).execute()
+        return SharkordClient.okHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                Log.e(TAG, "Server returned HTTP ${response.code} ${response.message}")
+                return null
+            }
 
-        if (!response.isSuccessful) {
-            Log.e(TAG, "Server returned HTTP ${response.code} ${response.message}")
-            return null
-        }
-
-        return response.body?.byteStream()?.use { input ->
             java.io.FileOutputStream(tempFile).use { output ->
-                input.copyTo(output)
+                response.body.byteStream().copyTo(output)
             }
             tempFile
         }
@@ -582,7 +582,7 @@ class ChatViewModel : ViewModel() {
         if (file.name == null) return
         try {
             val url = SharkordClient.getFileUrl(file) ?: return
-            val request = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+            val request = android.app.DownloadManager.Request(url.toUri())
                 .setTitle(file.displayName)
                 .setDescription("Downloading file from Sharkord")
                 .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -590,7 +590,7 @@ class ChatViewModel : ViewModel() {
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
             
-            val downloadManager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+            val downloadManager = requireNotNull(context.getSystemService<android.app.DownloadManager>())
             downloadManager.enqueue(request)
             
             android.widget.Toast.makeText(context, context.getString(R.string.chat_downloadStarted, file.displayName), android.widget.Toast.LENGTH_SHORT).show()
@@ -754,7 +754,6 @@ class ChatViewModel : ViewModel() {
     }
 
     override fun onCleared() {
-        super.onCleared()
         eventJob?.cancel()
         typingExpiryJob?.cancel()
     }

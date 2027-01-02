@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import org.webrtc.VideoTrack
 // - Single AndroidView with onRelease: sink binding happens in factory/update, cleanup
 // in onRelease. No separate DisposableEffect needed, eliminating race conditions
 // between compose state updates and effect re-runs
+@SuppressLint("ModifierParameter")
 @Composable
 fun WebRtcVideoRenderer(
     videoTrack: VideoTrack,

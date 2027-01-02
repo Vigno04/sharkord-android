@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "com.sharkord.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.sharkord.android"
@@ -75,6 +79,7 @@ android {
     }
     lint {
         disable += "ExtraTranslation"
+        warning += "MissingTranslation"
     }
 }
 
@@ -88,6 +93,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.okhttp)
     implementation(libs.gson)

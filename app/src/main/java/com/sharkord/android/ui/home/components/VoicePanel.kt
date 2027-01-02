@@ -1,5 +1,8 @@
 package com.sharkord.android.ui.home.components
 
+import com.sharkord.android.ui.components.CameraAvailability
+import com.sharkord.android.ui.components.rememberCameraAvailability
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -13,6 +16,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.ScreenShare
+import androidx.compose.material.icons.automirrored.filled.StopScreenShare
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -31,7 +37,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
-import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.runtime.DisposableEffect
@@ -40,6 +45,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.media.projection.MediaProjectionManager
 import android.app.Activity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,7 +64,9 @@ import com.sharkord.android.ui.theme.SharkordColors
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.core.content.getSystemService
 @OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun VoicePanel(
     channelName: String,
@@ -87,10 +95,11 @@ fun VoicePanel(
 ) {
 val colors = SharkordTheme.colors
     val context = LocalContext.current
+    val cameras = rememberCameraAvailability() ?: CameraAvailability.None
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    val mediaProjectionManager = remember { context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
+    val mediaProjectionManager = remember { requireNotNull(context.getSystemService<MediaProjectionManager>()) }
     val screenShareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -105,7 +114,7 @@ val colors = SharkordTheme.colors
     var showInputDropdown by remember { mutableStateOf(false) }
     var selectedOutputDeviceId by remember { mutableStateOf<Int?>(null) }
     var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
-    var deviceListTrigger by remember { mutableStateOf(0) }
+    var deviceListTrigger by remember { mutableIntStateOf(0) }
     var isNear by remember { mutableStateOf(false) }
     var showReactionsMenu by remember { mutableStateOf(false) }
 
@@ -140,7 +149,7 @@ val colors = SharkordTheme.colors
     DisposableEffect(isConnected) {
         if (!isConnected) return@DisposableEffect onDispose {}
 
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val sensorManager = requireNotNull(context.getSystemService<android.hardware.SensorManager>())
         val proximitySensor = sensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
 
         if (proximitySensor == null) {
@@ -162,7 +171,7 @@ val colors = SharkordTheme.colors
     var availableOutputs by remember { mutableStateOf<List<AudioDeviceInfo>>(emptyList()) }
     var availableInputs by remember { mutableStateOf<List<AudioDeviceInfo>>(emptyList()) }
 
-    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val audioManager = remember { requireNotNull(context.getSystemService<AudioManager>()) }
 
     DisposableEffect(audioManager) {
         val callback = object : android.media.AudioDeviceCallback() {
@@ -199,34 +208,32 @@ val colors = SharkordTheme.colors
             if (it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE || it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC) "${it.type}"
             else it.productName?.toString()?.takeIf { name -> name.isNotBlank() } ?: it.id.toString()
         }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            val allowedOutputTypes = setOf(
-                AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
-                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                26 // TYPE_BLE_HEADSET
-            )
-            val allowedInputTypes = setOf(
-                AudioDeviceInfo.TYPE_BUILTIN_MIC,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                26 // TYPE_BLE_HEADSET
-            )
+        val allowedOutputTypes = setOf(
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            26 // TYPE_BLE_HEADSET
+        )
+        val allowedInputTypes = setOf(
+            AudioDeviceInfo.TYPE_BUILTIN_MIC,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            26 // TYPE_BLE_HEADSET
+        )
 
-            val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink && it.type in allowedOutputTypes }
-            val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.isSource && it.type in allowedInputTypes }
-            
-            availableOutputs = outputs.distinctBy(dedupKey).toList()
-            availableInputs = inputs.distinctBy(dedupKey).toList()
-        }
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink && it.type in allowedOutputTypes }
+        val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.isSource && it.type in allowedInputTypes }
+
+        availableOutputs = outputs.distinctBy(dedupKey).toList()
+        availableInputs = inputs.distinctBy(dedupKey).toList()
     }
 
     LaunchedEffect(selectedOutputDeviceId, selectedInputDeviceId, isConnected, isNear) {
@@ -292,7 +299,7 @@ val colors = SharkordTheme.colors
             }
             
             Icon(
-                Icons.Default.VolumeUp,
+                Icons.AutoMirrored.Filled.VolumeUp,
                 contentDescription = null,
                 tint = colors.foregroundText,
                 modifier = Modifier.size(20.dp)
@@ -323,7 +330,7 @@ val colors = SharkordTheme.colors
                     } else if (currentDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                         Icon(Icons.Default.Hearing, contentDescription = "Earpiece", tint = colors.foregroundText)
                     } else {
-                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
                     }
                 }
                 DropdownMenu(
@@ -359,7 +366,7 @@ val colors = SharkordTheme.colors
                                 } else if (device.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                                     Icon(Icons.Default.Hearing, contentDescription = null, tint = colors.foregroundText)
                                 } else {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = null, tint = colors.foregroundText)
+                                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = colors.foregroundText)
                                 }
                             },
                             text = { 
@@ -479,7 +486,7 @@ val colors = SharkordTheme.colors
             }
             }
 
-            if (cameraEnabled) {
+            if (cameraEnabled && cameras.canSwitch) {
                 IconButton(onClick = onSwitchCameraClick) {
                     Icon(
                         Icons.Default.FlipCameraAndroid,
@@ -634,15 +641,16 @@ val colors = SharkordTheme.colors
                             )
                         }
 
-                        // camera Toggle
-                        FloatingActionButton(
-                            onClick = onToggleCameraClick,
-                            containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
-                            contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
-                            shape = CircleShape,
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                        if (cameras.hasCamera || cameraEnabled) {
+                            FloatingActionButton(
+                                onClick = onToggleCameraClick,
+                                containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
+                                contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
+                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                            }
                         }
 
                         // screen share Toggle
@@ -659,7 +667,7 @@ val colors = SharkordTheme.colors
                             shape = CircleShape,
                             modifier = Modifier.size(56.dp)
                         ) {
-                            Icon(if (!isScreenSharing) Icons.Default.ScreenShare else Icons.Default.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
+                            Icon(if (!isScreenSharing) Icons.AutoMirrored.Filled.ScreenShare else Icons.AutoMirrored.Filled.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
                         }
 
                         // voice reaction
@@ -742,7 +750,7 @@ val colors = SharkordTheme.colors
             }
             
             Icon(
-                Icons.Default.VolumeUp,
+                Icons.AutoMirrored.Filled.VolumeUp,
                 contentDescription = null,
                 tint = colors.foregroundText,
                 modifier = Modifier.padding(end = if (isLandscape) 0.dp else 8.dp).size(20.dp)
@@ -779,7 +787,7 @@ val colors = SharkordTheme.colors
                     } else if (currentDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                         Icon(Icons.Default.Hearing, contentDescription = "Earpiece", tint = colors.foregroundText)
                     } else {
-                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Speaker", tint = colors.foregroundText)
                     }
                 }
                 DropdownMenu(
@@ -815,7 +823,7 @@ val colors = SharkordTheme.colors
                                 } else if (device.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
                                     Icon(Icons.Default.Hearing, contentDescription = null, tint = colors.foregroundText)
                                 } else {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = null, tint = colors.foregroundText)
+                                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = colors.foregroundText)
                                 }
                             },
                             text = { 
@@ -935,7 +943,7 @@ val colors = SharkordTheme.colors
             }
             }
 
-            if (cameraEnabled) {
+            if (cameraEnabled && cameras.canSwitch) {
                 IconButton(onClick = onSwitchCameraClick) {
                     Icon(
                         Icons.Default.FlipCameraAndroid,
@@ -1087,15 +1095,16 @@ val colors = SharkordTheme.colors
                             )
                         }
 
-                        // camera Toggle
-                        FloatingActionButton(
-                            onClick = onToggleCameraClick,
-                            containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
-                            contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
-                            shape = CircleShape,
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                        if (cameras.hasCamera || cameraEnabled) {
+                            FloatingActionButton(
+                                onClick = onToggleCameraClick,
+                                containerColor = if (!cameraEnabled) colors.bgColor else colors.foregroundText,
+                                contentColor = if (!cameraEnabled) colors.foregroundText else colors.bgColor,
+                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Icon(if (!cameraEnabled) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = if (!cameraEnabled) "Enable Camera" else "Disable Camera")
+                            }
                         }
 
                         // screen share Toggle
@@ -1112,7 +1121,7 @@ val colors = SharkordTheme.colors
                             shape = CircleShape,
                             modifier = Modifier.size(56.dp)
                         ) {
-                            Icon(if (!isScreenSharing) Icons.Default.ScreenShare else Icons.Default.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
+                            Icon(if (!isScreenSharing) Icons.AutoMirrored.Filled.ScreenShare else Icons.AutoMirrored.Filled.StopScreenShare, contentDescription = if (!isScreenSharing) "Share Screen" else "Stop Screen Share")
                         }
 
                         // voice reaction

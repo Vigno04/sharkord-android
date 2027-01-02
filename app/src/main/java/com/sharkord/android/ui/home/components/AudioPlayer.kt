@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -148,7 +150,7 @@ fun AudioPlayer(
                         .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
                         .build()
                     setAudioAttributes(attributes, true)
-                    setMediaItem(MediaItem.fromUri(android.net.Uri.parse(audioUrl)))
+                    setMediaItem(MediaItem.fromUri(audioUrl.toUri()))
 
                     addListener(object : Player.Listener {
                         override fun onPlaybackStateChanged(state: Int) {
@@ -216,24 +218,13 @@ fun AudioPlayer(
         }
     }
 
-    val formatTime = { ms: Long ->
-        val totalSeconds = (ms.coerceAtLeast(0L)) / 1000
-        val minutes = totalSeconds / 60
-        val seconds = totalSeconds % 60
-        String.format("%d:%02d", minutes, seconds)
-    }
-
-    val sensorManager = remember { context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager }
-    val audioManager = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
-    val powerManager = remember { context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager }
+    val sensorManager = remember { requireNotNull(context.getSystemService<android.hardware.SensorManager>()) }
+    val audioManager = remember { requireNotNull(context.getSystemService<android.media.AudioManager>()) }
+    val powerManager = remember { requireNotNull(context.getSystemService<android.os.PowerManager>()) }
     val proximitySensor = remember { sensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY) }
 
     val wakeLock = remember {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            powerManager.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Sharkord:AudioPlayerProximity")
-        } else {
-            null
-        }
+        powerManager.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Sharkord:AudioPlayerProximity")
     }
 
     var isNear by remember { mutableStateOf(false) }
@@ -291,7 +282,7 @@ fun AudioPlayer(
                 sensorManager.registerListener(sensorEventListener, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
             }
             try {
-                wakeLock?.takeIf { !it.isHeld }?.acquire()
+                wakeLock.takeIf { !it.isHeld }?.acquire()
             } catch (e: Exception) {
                 Log.e("AudioPlayer", "WakeLock acquire failed", e)
             }
@@ -299,7 +290,7 @@ fun AudioPlayer(
             onDispose {
                 sensorManager.unregisterListener(sensorEventListener)
                 try {
-                    wakeLock?.takeIf { it.isHeld }?.release()
+                    wakeLock.takeIf { it.isHeld }?.release()
                 } catch (e: Exception) {
                     Log.e("AudioPlayer", "WakeLock release failed", e)
                 }
@@ -388,10 +379,10 @@ fun AudioPlayer(
                 val timeText = when {
                     duration > 0L && (isPlaying || currentPosition > 0L || isSeeking) -> {
                         val shownMs = if (isSeeking) (seekFraction * duration).toLong() else currentPosition
-                        "${formatTime(shownMs)} / ${formatTime(duration)}"
+                        "${formatMediaTime(shownMs / 1000)} / ${formatMediaTime(duration / 1000)}"
                     }
-                    duration > 0L -> formatTime(duration)
-                    else -> "0:00"
+                    duration > 0L -> formatMediaTime(duration / 1000)
+                    else -> formatMediaTime(0)
                 }
                 Text(
                     text = timeText,

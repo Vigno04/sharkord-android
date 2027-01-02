@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
 import com.sharkord.android.R
 import com.sharkord.android.data.network.SharkordClient
 import com.sharkord.android.ui.theme.SharkordTheme
@@ -39,7 +40,7 @@ fun ProxyAuthWebViewDialog(
     var completed by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
-    val targetUri = remember(url) { try { android.net.Uri.parse(url) } catch (_: Exception) { null } }
+    val targetUri = remember(url) { try { url.toUri() } catch (_: Exception) { null } }
     val targetHost = targetUri?.host
     val serverRootUrl = remember(url) {
         if (targetUri != null && !targetUri.scheme.isNullOrBlank() && !targetUri.authority.isNullOrBlank()) {
@@ -145,9 +146,10 @@ fun ProxyAuthWebViewDialog(
                         cookieManager.setAcceptCookie(true)
                         cookieManager.setAcceptThirdPartyCookies(this, true)
 
+                        // Reverse-proxy SSO and CAPTCHA pages may require JavaScript to complete verification.
+                        @Suppress("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        settings.databaseEnabled = true
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
                         SharkordClient.webViewUserAgent = settings.userAgentString
@@ -172,7 +174,7 @@ fun ProxyAuthWebViewDialog(
                                 // Auto-detect resolution when redirected back to the target Sharkord host:
                                 // verify /info succeeds with the flushed WebView cookies before auto-closing.
                                 val pageHost = try {
-                                    pageUrl?.let { android.net.Uri.parse(it).host }
+                                    pageUrl?.toUri()?.host
                                 } catch (_: Exception) { null }
                                 if (!completed && !targetHost.isNullOrBlank() && pageHost.equals(targetHost, ignoreCase = true)) {
                                     coroutineScope.launch {

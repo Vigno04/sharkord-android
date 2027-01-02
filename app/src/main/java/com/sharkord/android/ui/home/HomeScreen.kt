@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -91,7 +90,7 @@ fun HomeScreen(
     val accentColor = colors.accentColor
 
     // main container
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(bgColor),
@@ -130,17 +129,17 @@ fun HomeScreen(
             }
 
             uiState.serverData != null -> {
+                // Use the width available after Scaffold padding for both panels and swipe anchors.
+                val screenWidthPx = constraints.maxWidth.toFloat()
+                val screenWidthDp = maxWidth
                 androidx.compose.animation.SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                     val sharedTransitionScope = this
                     val data = uiState.serverData!!
 
-                val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
                 val density = LocalDensity.current
-                val screenWidthPx = remember(screenWidthDp) { with(density) { screenWidthDp.toPx() } }
                 
                 val isTablet = screenWidthDp >= 600.dp
                 val leftPaneWidthDp = 320.dp
-                val halfScreenWidthDp = screenWidthDp / 2
                 val splitOffset = if (isTablet) -screenWidthPx + with(density) { leftPaneWidthDp.toPx() } else -screenWidthPx
                 
                 // track dynamic swipe-to-dismiss offset of the Channels List in pixels
@@ -236,7 +235,7 @@ fun HomeScreen(
                     viewModel.setPanel(HomePanel.DMS_LIST)
                 }
 
-                LaunchedEffect(screenWidthPx, isTablet, uiState.activePanel, uiState.isChatFullScreen) {
+                LaunchedEffect(screenWidthPx, splitOffset, isTablet, uiState.activePanel, uiState.isChatFullScreen) {
                     val targetOffset = if (uiState.activePanel in listOf(HomePanel.SERVER_LIST, HomePanel.DMS_LIST)) {
                         0f
                     } else if (isTablet && !uiState.isChatFullScreen) {
@@ -350,11 +349,7 @@ fun HomeScreen(
                             data.users.find { it.id == otherUserId }
                         }
                         
-                        val displayName = if (isDm) {
-                            otherUser?.name ?: activeChannel?.name ?: ""
-                        } else {
-                            activeChannel?.name ?: ""
-                        }
+                        val displayName = otherUser?.name ?: activeChannel?.name ?: ""
 
                         if (activeChannel?.isVoice == true) {
                             val channelUsers = data.voiceMap?.get(activeChannelId.toString())?.users ?: emptyMap()
@@ -402,9 +397,9 @@ fun HomeScreen(
                             }
                             
                             val cameraPermissionLauncher = rememberLauncherForActivityResult(
-                                ActivityResultContracts.RequestMultiplePermissions()
-                            ) { results ->
-                                if (results[Manifest.permission.CAMERA] == true) {
+                                ActivityResultContracts.RequestPermission()
+                            ) { granted ->
+                                if (granted && !voiceUiState.cameraEnabled) {
                                     voiceViewModel.toggleCamera(context)
                                 }
                             }
@@ -575,13 +570,13 @@ fun HomeScreen(
                                             voiceViewModel.toggleDeafen(activeChannelId, isMuted, isDeafened)
                                         },
                                         onToggleCameraClick = {
-                                            val neededPermissions = mutableListOf(Manifest.permission.CAMERA)
-                                            val toRequest = neededPermissions.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
-                                            
-                                            if (toRequest.isEmpty()) {
+                                            // VoicePanel offers enable only when a camera exists. Disabling never needs a grant.
+                                            if (voiceUiState.cameraEnabled ||
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                            ) {
                                                 voiceViewModel.toggleCamera(context)
                                             } else {
-                                                cameraPermissionLauncher.launch(toRequest.toTypedArray())
+                                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                                             }
                                         },
                                         onToggleScreenShareClick = { enabled, intent ->
@@ -747,7 +742,7 @@ fun HomeScreen(
                                 // through the viewer's exit animation. Swipes on the exposed list
                                 // still work because the list has its own detector.
                                 panelSwipeModifier = Modifier
-                                    .pointerInput(uiState.activePanel, isTablet) {
+                                    .pointerInput(uiState.activePanel, screenWidthPx, splitOffset, isTablet) {
                                         if (uiState.activePanel == HomePanel.SERVER_CHAT || uiState.activePanel == HomePanel.DM_CHAT) {
                                             val offset = if (isDmSelected) dmsSwipeOffset else serverSwipeOffset
                                             var startOffset = offset.value
@@ -794,6 +789,7 @@ fun HomeScreen(
                     Box(modifier = Modifier
                         .then(if (isTablet) Modifier.width(dmsWidthTabletDp).fillMaxHeight() else Modifier.fillMaxSize())
                         .offset(x = dmsOffsetDp)
+                        .imePadding()
                         .alpha(dmsAlpha)
                         .zIndex(if (uiState.isDmsListSelected) 1f else 0f)
                     ) {
@@ -830,7 +826,7 @@ fun HomeScreen(
                                         strokeWidth = strokeWidth
                                     )
                                 }
-                                .pointerInput(uiState.activePanel, isTablet, isCurrentDmChannelVoice) {
+                                .pointerInput(uiState.activePanel, screenWidthPx, splitOffset, isTablet, isCurrentDmChannelVoice) {
                                     if (uiState.activePanel == HomePanel.DMS_LIST || (isTablet && uiState.activePanel == HomePanel.DM_CHAT && !isCurrentDmChannelVoice)) {
                                         var totalDrag = 0f
                                         detectHorizontalDragGestures(
@@ -881,6 +877,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .then(if (isTablet) Modifier.width(channelsWidthTabletDp).fillMaxHeight() else Modifier.fillMaxSize())
                             .offset(x = channelsOffsetDp)
+                            .imePadding()
                             .background(bgColor)
                             .alpha(serverAlpha)
                             .zIndex(if (uiState.isDmsListSelected) 0f else 1f)
@@ -906,7 +903,7 @@ fun HomeScreen(
                                     strokeWidth = strokeWidth
                                 )
                             }
-                            .pointerInput(uiState.activePanel, isTablet, isCurrentServerChannelVoice) {
+                            .pointerInput(uiState.activePanel, screenWidthPx, splitOffset, isTablet, isCurrentServerChannelVoice) {
                                 if (uiState.activePanel == HomePanel.SERVER_LIST || (isTablet && uiState.activePanel == HomePanel.SERVER_CHAT && !isCurrentServerChannelVoice)) {
                                     var totalDrag = 0f
                                     detectHorizontalDragGestures(
@@ -983,7 +980,7 @@ fun HomeScreen(
                                                     )
                                                 )
                                             }
-                                            android.widget.Toast.makeText(context, context.getString(R.string.common_errorDetailsCopied), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, R.string.common_errorDetailsCopied, android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1390,7 +1387,7 @@ fun HomeScreen(
                 } // closes SharedTransitionLayout
             } // closes uiState.serverData != null
         } // closes when
-    } // closes Box(78)
+    } // closes BoxWithConstraints
 } // closes HomeScreen
 }
 

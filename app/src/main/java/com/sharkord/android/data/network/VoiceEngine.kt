@@ -1,7 +1,9 @@
 package com.sharkord.android.data.network
 
+import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.core.content.getSystemService
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.sharkord.android.data.model.StreamKind
@@ -52,7 +54,7 @@ enum class VoiceConnectionState {
     FAILED
 }
 
-class VoiceEngine(private val context: Context, private val webSocketManager: WebSocketManager) {
+class VoiceEngine(private val application: Application, private val webSocketManager: WebSocketManager) {
     companion object {
         private const val TAG = "VoiceEngine"
         private var peerConnectionFactoryInitialized = false
@@ -84,7 +86,7 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
     private var localAudioSource: AudioSource? = null
     private val eglBase: EglBase = EglBase.create()
     val eglBaseContext: EglBase.Context get() = eglBase.eglBaseContext
-    val videoEngine = VideoEngine(context, eglBaseContext)
+    val videoEngine = VideoEngine(application, eglBaseContext)
 
     var currentChannelId: Int? = null
         private set
@@ -129,7 +131,7 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
     private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { }
 
     init {
-        MediasoupClient.initialize(context)
+        MediasoupClient.initialize(application)
         org.webrtc.Logging.enableLogToDebugOutput(org.webrtc.Logging.Severity.LS_NONE)
     }
 
@@ -138,7 +140,7 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
     // captures a reference to the session state
     private fun buildPeerConnectionFactory(): PeerConnectionFactory {
         if (!peerConnectionFactoryInitialized) {
-            val options = PeerConnectionFactory.InitializationOptions.builder(context)
+            val options = PeerConnectionFactory.InitializationOptions.builder(application)
                 .setEnableInternalTracer(true)
                 .createInitializationOptions()
             PeerConnectionFactory.initialize(options)
@@ -150,7 +152,7 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
 
-        val audioDeviceModule = JavaAudioDeviceModule.builder(context)
+        val audioDeviceModule = JavaAudioDeviceModule.builder(application)
             .setAudioAttributes(audioAttributes)
             .setUseHardwareAcousticEchoCanceler(false)
             .setUseHardwareNoiseSuppressor(false)
@@ -187,22 +189,17 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
         peerConnectionFactory = buildPeerConnectionFactory()
         videoEngine.refreshSettings()
 
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(audioAttributes)
-                .setAcceptsDelayedFocusGain(true)
-                .setOnAudioFocusChangeListener(audioFocusChangeListener)
-                .build()
-            audioManager.requestAudioFocus(audioFocusRequest!!)
-        } else {
-            @Suppress("DEPRECATION")
-            audioManager.requestAudioFocus(audioFocusChangeListener, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN)
-        }
+        val audioManager = requireNotNull(application.getSystemService<AudioManager>())
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(audioAttributes)
+            .setAcceptsDelayedFocusGain(true)
+            .setOnAudioFocusChangeListener(audioFocusChangeListener)
+            .build()
+        audioManager.requestAudioFocus(audioFocusRequest!!)
 
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
 
@@ -880,14 +877,9 @@ class VoiceEngine(private val context: Context, private val webSocketManager: We
         }
 
         // release audio focus
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-            audioFocusRequest = null
-        } else {
-            @Suppress("DEPRECATION")
-            audioManager.abandonAudioFocus(audioFocusChangeListener)
-        }
+        val audioManager = requireNotNull(application.getSystemService<AudioManager>())
+        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        audioFocusRequest = null
 
         audioManager.mode = AudioManager.MODE_NORMAL
     }

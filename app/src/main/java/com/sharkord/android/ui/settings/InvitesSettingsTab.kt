@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.getSystemService
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.Invite
@@ -39,7 +40,7 @@ fun ServerInvitesTab(
     var showCreateDialog by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboardManager = remember {
-        context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        requireNotNull(context.getSystemService<android.content.ClipboardManager>())
     }
 
     if (showCreateDialog) {
@@ -51,7 +52,7 @@ fun ServerInvitesTab(
         var expirationExpanded by remember { mutableStateOf(false) }
         
         val expirations = listOf(R.string.settings_exp1Hour, R.string.settings_exp1Day, R.string.settings_exp7Days, R.string.settings_expNever)
-        var selectedExpiration by remember { mutableStateOf(R.string.settings_expNever) }
+        var selectedExpiration by remember { mutableIntStateOf(R.string.settings_expNever) }
         
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
@@ -97,7 +98,7 @@ fun ServerInvitesTab(
                             onValueChange = {},
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                 focusedTextColor = foregroundText, unfocusedTextColor = primaryText, focusedIndicatorColor = accentColor
@@ -141,7 +142,7 @@ fun ServerInvitesTab(
                             onValueChange = {},
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expirationExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                 focusedTextColor = foregroundText, unfocusedTextColor = primaryText, focusedIndicatorColor = accentColor
@@ -230,7 +231,7 @@ fun ServerInvitesTab(
                         onCopy = {
                             val clip = android.content.ClipData.newPlainText("Invite Code", invite.code)
                             clipboardManager.setPrimaryClip(clip)
-                            android.widget.Toast.makeText(context, context.getString(R.string.settings_inviteCopied), android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, R.string.settings_inviteCopied, android.widget.Toast.LENGTH_SHORT).show()
                         },
                         onDelete = { viewModel.deleteInvite(invite.id) },
                         cardColor = cardColor,

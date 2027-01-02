@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.media.MediaPlayer
  import android.net.Uri
@@ -86,6 +87,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawBehind
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 
 private fun collectNodePlainText(nodes: List<HtmlNode>, out: StringBuilder, includeEmojiImgs: Boolean = false) {
     for (node in nodes) {
@@ -255,6 +258,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendSegmentWithMe
  * @param onLinkLongClick Receives the URL of the long-pressed link.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun MessageItem(
     message: Message,
@@ -871,7 +875,7 @@ fun MessageItem(
                                                                     currentAnnotatedContent.getStringAnnotations(tag = "URL", start = offset, end = offset)
                                                                         .firstOrNull()?.let { annotation ->
                                                                             try {
-                                                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(annotation.item)))
+                                                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, annotation.item.toUri()))
                                                                             } catch (e: Exception) {}
                                                                             handled = true
                                                                         }
@@ -949,7 +953,7 @@ fun MessageItem(
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(codeBlockBgColor.copy(alpha = 0.85f))
                                                 .clickable {
-                                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                    val clipboard = requireNotNull(context.getSystemService<android.content.ClipboardManager>())
                                                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("code", block.code))
                                                     copied = true
                                                 },
@@ -1276,7 +1280,7 @@ fun MessageItem(
                                     .combinedClickable(
                                         onClick = {
                                             try {
-                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(meta.url)))
+                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, meta.url.toUri()))
                                             } catch (e: Exception) {}
                                         },
                                         onLongClick = { onLongClick(message) }
@@ -1353,7 +1357,7 @@ fun MessageItem(
                                     .combinedClickable(
                                         onClick = {
                                             try {
-                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(meta.url)))
+                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, meta.url.toUri()))
                                             } catch (e: Exception) {}
                                         },
                                         onLongClick = { onLongClick(message) }

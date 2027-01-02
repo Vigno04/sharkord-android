@@ -524,7 +524,6 @@ class VoiceViewModel : ViewModel() {
     }
 
     override fun onCleared() {
-        super.onCleared()
         audioLevelsJob?.cancel()
         localVideoJob?.cancel()
         localScreenJob?.cancel()

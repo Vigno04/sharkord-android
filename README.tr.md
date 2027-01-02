@@ -74,7 +74,7 @@
 
 ## Kaynaktan derleme
 
-**Gereksinimler**: Android SDK (API 37), JDK 17+, Android 9.0+ (API 28) hedef cihaz veya emülatör.
+**Gereksinimler**: Android SDK (API 37.1), JDK 17+, Android 9.0+ (API 28) hedef cihaz veya emülatör.
 
 ```bash
 git clone https://github.com/Vigno04/sharkord-android.git

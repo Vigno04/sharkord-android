@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,7 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import com.sharkord.android.ui.home.HomeUiState
 import com.sharkord.android.ui.home.HomeViewModel
 import com.sharkord.android.ui.theme.SharkordTheme
 
+@SuppressLint("ModifierParameter")
 @Composable
 fun DmsListPanel(
     data: JoinServerData,
@@ -65,7 +67,7 @@ fun DmsListPanel(
                             .padding(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
                             tint = SharkordTheme.colors.primaryText.copy(alpha = 0.6f),
                             modifier = Modifier.size(18.dp)

@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.components.rememberCopyRecoveryCode
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Gavel
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import com.sharkord.android.R
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.graphics.toColorInt
 import com.sharkord.android.data.model.ModViewData
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.User
@@ -57,7 +60,10 @@ fun ModViewSheet(
     val isLoading = uiState.isModViewLoading
     val screen = uiState.modViewScreen
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -80,7 +86,7 @@ fun ModViewSheet(
                     Text(stringResource(R.string.settings_moderateUserMenu), color = SharkordTheme.colors.foregroundText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 } else {
                     IconButton(onClick = { viewModel.setModViewScreen(ModViewScreen.MAIN) }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = SharkordTheme.colors.foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SharkordTheme.colors.foregroundText)
                     }
                 }
                 IconButton(onClick = onDismissRequest) {
@@ -141,7 +147,7 @@ private fun ModViewHeader(
     val serverRoles = uiState.serverData?.roles ?: emptyList()
     val userRoles = user.roles ?: user.roleIds?.mapNotNull { id -> serverRoles.find { it.id == id } } ?: emptyList()
 
-    val dateFormatter = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+    val dateFormatter = SimpleDateFormat("MMM d, yyyy", LocalLocale.current.platformLocale)
     val joinDate = user.createdAt?.let { dateFormatter.format(Date(it)) } ?: "Unknown"
 
     var showKickDialog by remember { mutableStateOf(false) }
@@ -151,8 +157,7 @@ private fun ModViewHeader(
     var showResetCodeConfirmDialog by remember { mutableStateOf(false) }
     var wipeData by remember { mutableStateOf(false) }
     var reasonInput by remember { mutableStateOf("") }
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val copyRecoveryCode = rememberCopyRecoveryCode()
 
     val ownUserId = uiState.serverData?.ownUserId
     val ownUser = uiState.serverData?.users?.find { it.id == ownUserId }
@@ -206,8 +211,7 @@ private fun ModViewHeader(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(resetCode))
-                    android.widget.Toast.makeText(context, context.getString(R.string.common_copied), android.widget.Toast.LENGTH_SHORT).show()
+                    copyRecoveryCode(resetCode)
                 }) { Text(stringResource(R.string.common_copy)) }
             },
             dismissButton = {
@@ -336,7 +340,7 @@ private fun ModViewHeader(
             .height(120.dp)
             .background(
                 try {
-                    Color(android.graphics.Color.parseColor(user.bannerColor ?: "#2B2B2B"))
+                    user.bannerColor?.let { Color(it.toColorInt()) } ?: Color(0xFF2B2B2B)
                 } catch (e: Exception) {
                     SharkordTheme.colors.cardColor
                 }
@@ -538,8 +542,9 @@ private fun ModViewStorage(data: ModViewData) {
     Spacer(modifier = Modifier.height(12.dp))
     
     val unlimitedText = stringResource(R.string.common_unlimited)
-    val totalSpace = if (data.storage.quota == 0L) unlimitedText else formatBytes(data.storage.quota)
-    val usedSpaceStr = formatBytes(data.storage.usedStorage)
+    val locale = LocalLocale.current.platformLocale
+    val totalSpace = if (data.storage.quota == 0L) unlimitedText else formatBytes(data.storage.quota, locale)
+    val usedSpaceStr = formatBytes(data.storage.usedStorage, locale)
     
     Column(
         modifier = Modifier
@@ -572,6 +577,7 @@ private fun ModViewDetails(user: User, data: ModViewData) {
     Spacer(modifier = Modifier.height(12.dp))
     
     val unknownText = stringResource(R.string.common_unknown)
+    val locale = LocalLocale.current.platformLocale
     val lastLogin = data.logins.firstOrNull()
     val locationString = lastLogin?.let { 
         if (it.country != null || it.city != null) "${it.country ?: "N/A"} - ${it.city ?: "N/A"}" else unknownText 
@@ -582,8 +588,8 @@ private fun ModViewDetails(user: User, data: ModViewData) {
         stringResource(R.string.settings_detailIdentity) to (user.identity ?: unknownText),
         stringResource(R.string.settings_detailIpAddress) to (lastLogin?.ip ?: unknownText),
         stringResource(R.string.settings_detailLocation) to locationString,
-        stringResource(R.string.settings_detailJoinedServer) to (user.createdAt?.let { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(it)) } ?: unknownText),
-        stringResource(R.string.settings_detailLastActive) to (lastLogin?.createdAt?.let { SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(it)) } ?: unknownText),
+        stringResource(R.string.settings_detailJoinedServer) to (user.createdAt?.let { SimpleDateFormat("MMM dd, yyyy", locale).format(Date(it)) } ?: unknownText),
+        stringResource(R.string.settings_detailLastActive) to (lastLogin?.createdAt?.let { SimpleDateFormat("MMM dd, yyyy HH:mm", locale).format(Date(it)) } ?: unknownText),
         stringResource(R.string.settings_detailBanned) to if (user.banned) stringResource(R.string.common_yes) else "No"
     )
 
@@ -680,16 +686,22 @@ private fun ModViewFiles(data: ModViewData) {
                         .padding(12.dp)
                 ) {
                     Text(file.name ?: stringResource(R.string.common_unknownFile), color = SharkordTheme.colors.foregroundText, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${formatBytes((file.size ?: 0).toLong())} • ${file.mimeType ?: stringResource(R.string.common_unknownType)}", color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f), fontSize = 12.sp)
+                    val size = formatBytes((file.size ?: 0).toLong(), LocalLocale.current.platformLocale)
+                    Text("$size • ${file.mimeType ?: stringResource(R.string.common_unknownType)}", color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f), fontSize = 12.sp)
                 }
             }
         }
     }
 }
 
-fun formatBytes(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
+/**
+ * Formats [bytes] using binary multiples of 1024.
+ *
+ * @param locale Locale for digits and the decimal separator.
+ */
+fun formatBytes(bytes: Long, locale: Locale): String {
+    if (bytes < 1024) return "%d B".format(locale, bytes)
     val exp = (Math.log(bytes.toDouble()) / Math.log(1024.0)).toInt()
     val pre = "KMGTPE"[exp - 1]
-    return String.format("%.1f %sB", bytes / Math.pow(1024.0, exp.toDouble()), pre)
+    return "%.1f %sB".format(locale, bytes / Math.pow(1024.0, exp.toDouble()), pre)
 }

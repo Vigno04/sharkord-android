@@ -1,5 +1,6 @@
 package com.sharkord.android.ui.home.components.chat
 
+import android.annotation.SuppressLint
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import com.sharkord.android.data.model.User
 import com.sharkord.android.data.network.SharkordClient
 import com.sharkord.android.ui.components.rememberAsyncImagePainter
 
+@SuppressLint("ModifierParameter")
 @Composable
 fun ChatTopBar(
     channelName: String,

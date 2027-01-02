@@ -1,7 +1,9 @@
 package com.sharkord.android.ui.home.components.chat
 
+import android.annotation.SuppressLint
+import com.sharkord.android.utils.vibrateBriefly
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import com.sharkord.android.ui.theme.SharkordTheme
-import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -34,7 +35,7 @@ import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -78,9 +80,24 @@ import com.sharkord.android.ui.components.rememberAsyncImagePainter
 import com.sharkord.android.ui.components.rememberAsyncImageState
 import com.sharkord.android.ui.home.ChatUiState
 import com.sharkord.android.ui.home.components.EmojiMapper
+import com.sharkord.android.ui.home.components.formatMediaTime
 import com.sharkord.android.utils.MessageHtmlUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Inserts [text] at the selection and places the cursor after it.
+ *
+ * @param text Text to insert, including any trailing space.
+ * @param start Start of the mention or shortcode to replace, or the selection start for picker input.
+ */
+internal fun TextFieldState.insertChatText(text: String, start: Int = selection.min) {
+    if (start !in 0..selection.min) return
+    edit {
+        replace(start, selection.max, text)
+        selection = TextRange(start + text.length)
+    }
+}
 
 /**
  * Extracts an active `:shortcode` query immediately before the cursor, if present.
@@ -99,6 +116,7 @@ internal fun extractEmojiShortcodeQuery(textBeforeCursor: String): Pair<Int, Str
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun ChatInputBar(
     channelName: String,
@@ -107,8 +125,7 @@ fun ChatInputBar(
     channels: List<Channel> = emptyList(),
     customEmojis: List<Emoji> = emptyList(),
     uiState: ChatUiState,
-    inputText: TextFieldValue,
-    onInputTextChanged: (TextFieldValue) -> Unit,
+    inputText: TextFieldState,
     onSend: (String) -> Unit,
     onCancelReply: () -> Unit,
     onCancelEdit: () -> Unit,
@@ -141,7 +158,7 @@ fun ChatInputBar(
     var isAttachmentMenuOpen by remember { mutableStateOf(false) }
     var showCameraCapture by remember { mutableStateOf(false) }
 
-    val startRecording = {
+    val startRecording: () -> Unit = {
         try {
             val file = java.io.File(context.cacheDir, "voice_note_${System.currentTimeMillis()}.m4a")
             audioFilepath = file.absolutePath
@@ -168,13 +185,7 @@ fun ChatInputBar(
             isRecording = true
 
             try {
-                val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    vibrator.vibrate(android.os.VibrationEffect.createOneShot(50, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(50)
-                }
+                context.vibrateBriefly()
             } catch (_: Exception) {}
         } catch (e: Exception) {
             Log.e("ChatInputBar", "Failed to start audio recording", e)
@@ -194,7 +205,7 @@ fun ChatInputBar(
                 val file = java.io.File(audioFilepath!!)
                 if (recordingTimer < 1) {
                     if (file.exists()) file.delete()
-                    android.widget.Toast.makeText(context, context.getString(R.string.chat_voiceMessageTooShort), android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, R.string.chat_voiceMessageTooShort, android.widget.Toast.LENGTH_SHORT).show()
                 } else if (file.exists() && file.length() > 0) {
                     val fileBytes = file.readBytes()
                     onSendAudioRecording(file.name, fileBytes)
@@ -207,7 +218,7 @@ fun ChatInputBar(
         }
     }
 
-    val cancelRecording = {
+    val cancelRecording: () -> Unit = {
         try {
             mediaRecorder?.apply {
                 stop()
@@ -238,7 +249,7 @@ fun ChatInputBar(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
         if (!isGranted) {
-            android.widget.Toast.makeText(context, context.getString(R.string.chat_microphonePermissionRequired), android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, R.string.chat_microphonePermissionRequired, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -310,7 +321,7 @@ fun ChatInputBar(
 
     val focusRequester = remember { FocusRequester() }
 
-    val cursorIndex = inputText.selection.start.coerceIn(0, inputText.text.length)
+    val cursorIndex = inputText.selection.min
     val textBeforeCursor = inputText.text.substring(0, cursorIndex)
     val lastAtSymbolIndex = textBeforeCursor.lastIndexOf('@')
     val lastHashSymbolIndex = textBeforeCursor.lastIndexOf('#')
@@ -495,7 +506,7 @@ fun ChatInputBar(
                                     AndroidView(
                                         factory = { ctx ->
                                             android.widget.VideoView(ctx).apply {
-                                                setVideoURI(Uri.parse(file.localUri))
+                                                setVideoURI(file.localUri.toUri())
                                                 setOnPreparedListener { mp -> mp.seekTo(1) }
                                             }
                                         },
@@ -544,7 +555,7 @@ fun ChatInputBar(
                     ) {
                         if (uiState.uploadProgress != null) {
                             CircularProgressIndicator(
-                                progress = uiState.uploadProgress.toFloat() / 100f,
+                                progress = { uiState.uploadProgress.toFloat() / 100f },
                                 color = accentColor,
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp
@@ -765,11 +776,7 @@ fun ChatInputBar(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        val textBeforeAt = textBeforeCursor.substring(0, lastAtSymbolIndex)
-                                        val textAfterCursor = inputText.text.substring(inputText.selection.start)
-                                        val newText = "$textBeforeAt@${role.name} $textAfterCursor"
-                                        val newCursor = textBeforeAt.length + role.name.length + 2
-                                        onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                        inputText.insertChatText("@${role.name} ", lastAtSymbolIndex)
                                     }
                                     .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -804,11 +811,7 @@ fun ChatInputBar(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        val textBeforeAt = textBeforeCursor.substring(0, lastAtSymbolIndex)
-                                        val textAfterCursor = inputText.text.substring(inputText.selection.start)
-                                        val newText = "$textBeforeAt@${user.name} $textAfterCursor"
-                                        val newCursor = textBeforeAt.length + user.name.length + 2
-                                        onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                        inputText.insertChatText("@${user.name} ", lastAtSymbolIndex)
                                     }
                                     .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -881,11 +884,7 @@ fun ChatInputBar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val textBeforeHash = textBeforeCursor.substring(0, lastHashSymbolIndex)
-                                    val textAfterCursor = inputText.text.substring(inputText.selection.start)
-                                    val newText = "$textBeforeHash#${channel.name} $textAfterCursor"
-                                    val newCursor = textBeforeHash.length + channel.name.length + 2
-                                    onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                    inputText.insertChatText("#${channel.name} ", lastHashSymbolIndex)
                                 }
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -950,14 +949,8 @@ fun ChatInputBar(
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         if (emojiColonIndex in 0..cursorIndex) {
-                                            val textBeforeColon = textBeforeCursor.substring(0, emojiColonIndex)
-                                            val selectionEnd = inputText.selection.end.coerceIn(cursorIndex, inputText.text.length)
-                                            val textAfterCursor = inputText.text.substring(selectionEnd)
-                                            val inserted = ":${emoji.name}: "
-                                            val newText = "$textBeforeColon$inserted$textAfterCursor"
-                                            val newCursor = textBeforeColon.length + inserted.length
                                             RecentEmojiPrefs.recordRecentCustomEmoji(context, emoji.name)
-                                            onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                            inputText.insertChatText(":${emoji.name}: ", emojiColonIndex)
                                         }
                                     }
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1001,13 +994,7 @@ fun ChatInputBar(
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         if (emojiColonIndex in 0..cursorIndex) {
-                                            val textBeforeColon = textBeforeCursor.substring(0, emojiColonIndex)
-                                            val selectionEnd = inputText.selection.end.coerceIn(cursorIndex, inputText.text.length)
-                                            val textAfterCursor = inputText.text.substring(selectionEnd)
-                                            val inserted = "${item.emoji} "
-                                            val newText = "$textBeforeColon$inserted$textAfterCursor"
-                                            val newCursor = textBeforeColon.length + inserted.length
-                                            onInputTextChanged(TextFieldValue(newText, TextRange(newCursor)))
+                                            inputText.insertChatText("${item.emoji} ", emojiColonIndex)
                                         }
                                     }
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1072,7 +1059,7 @@ fun ChatInputBar(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = String.format("%d:%02d", recordingTimer / 60, recordingTimer % 60),
+                    text = formatMediaTime(recordingTimer.toLong()),
                     color = textPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -1104,8 +1091,7 @@ fun ChatInputBar(
                 }
 
                 BasicTextField(
-                    value = inputText,
-                    onValueChange = onInputTextChanged,
+                    state = inputText,
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester)
@@ -1119,9 +1105,8 @@ fun ChatInputBar(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Default
                     ),
-                    keyboardActions = KeyboardActions(),
-                    maxLines = 6,
-                    decorationBox = { innerTextField ->
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+                    decorator = { innerTextField ->
                         Box {
                             if (inputText.text.isEmpty()) {
                                 Text(
@@ -1153,7 +1138,7 @@ fun ChatInputBar(
                         if (isRecording && !isHoldToRecordMode) {
                             stopAndSendRecording()
                         } else {
-                            processMentionsAndSend(inputText.text)
+                            processMentionsAndSend(inputText.text.toString())
                         }
                     },
                     enabled = !uiState.isSending

@@ -648,8 +648,6 @@ class HomeViewModel : ViewModel() {
 
                 is ServerEvent.UserVoiceMoved -> state
                 is ServerEvent.UserVoiceReaction -> state
-
-                else -> state
             }
         }
     }
@@ -946,7 +944,6 @@ class HomeViewModel : ViewModel() {
     }
 
     override fun onCleared() {
-        super.onCleared()
         reconnectBannerJob?.cancel()
         // don't disconnect here — the WebSocket should stay alive
         // even during config changes. Only disconnect on explicit logout

@@ -1,15 +1,17 @@
 package com.sharkord.android.data.network
 
+import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
 import android.content.pm.ServiceInfo
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.google.gson.JsonObject
 import com.sharkord.android.MainActivity
 import com.sharkord.android.R
@@ -17,11 +19,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import android.content.Context
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LifecycleOwner
@@ -135,19 +137,15 @@ class VoiceService : Service() {
     private fun startForegroundService() {
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            if (isScreenSharing) {
-                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            // Android 10 needs the media projection type only while sharing the screen.
+            var type = if (isScreenSharing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                if (SharkordClient.isVoiceEngineInitialized && SharkordClient.voiceEngine.videoEngine.cameraEnabled) {
+                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                }
             }
-            if (SharkordClient.isVoiceEngineInitialized && SharkordClient.voiceEngine.videoEngine.cameraEnabled) {
-                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-            }
-            
-            startForeground(
-                NOTIFICATION_ID, 
-                buildNotification(), 
-                type
-            )
+            startForeground(NOTIFICATION_ID, buildNotification(), type)
         } else {
             startForeground(NOTIFICATION_ID, buildNotification())
         }
@@ -246,9 +244,12 @@ class VoiceService : Service() {
         SharkordClient.voiceEngine.setMicEnabled(!micMuted)
         SharkordClient.voiceEngine.setSoundEnabled(!soundMuted)
         
-        // update notification
-        val manager = getSystemService(NotificationManager::class.java)
-        manager?.notify(NOTIFICATION_ID, buildNotification())
+        // Notification permission must not gate voice state synchronization.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification())
+        }
 
         // notify server
         scope.launch {
@@ -282,12 +283,7 @@ class VoiceService : Service() {
             if (!isAppVisible) {
                 SharkordClient.webSocket.pauseConnection()
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            } else {
-                @Suppress("DEPRECATION")
-                stopForeground(true)
-            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
             hideOverlay()
             stopSelf()
         }
@@ -326,15 +322,10 @@ class VoiceService : Service() {
 
     // creates the notification channel for modern android versions
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val serviceChannel = NotificationChannel(
-                CHANNEL_ID,
-                "Voice Service Channel",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(serviceChannel)
-        }
+        val serviceChannel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName("Voice Service Channel")
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(serviceChannel)
     }
 
     private fun showOverlay() {
@@ -345,14 +336,9 @@ class VoiceService : Service() {
 
         if (composeView != null) return // Already showing
 
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        windowManager = requireNotNull(getSystemService<WindowManager>())
         
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+        val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         
         // Rounded square layout
         val density = resources.displayMetrics.density

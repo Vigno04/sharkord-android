@@ -5,12 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +33,7 @@ fun ChannelSettingsScreen(
     val foregroundText = SharkordTheme.colors.foregroundText
     val accentColor = SharkordTheme.colors.accentColor
 
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf(R.string.settings_tabGeneral, R.string.settings_tabPermissions)
 
     Scaffold(
@@ -43,7 +42,7 @@ fun ChannelSettingsScreen(
                 title = { Text(stringResource(R.string.settings_channelSettingsTitle), color = foregroundText, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = foregroundText)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = foregroundText)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = bgColor)
@@ -61,14 +60,14 @@ fun ChannelSettingsScreen(
             }
         } else {
             Column(modifier = Modifier.padding(paddingValues)) {
-                ScrollableTabRow(
+                SecondaryScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = bgColor,
                     contentColor = foregroundText,
                     edgePadding = 8.dp,
-                    indicator = { tabPositions ->
-                        TabRowDefaults.Indicator(
-                            Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                    indicator = {
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(selectedTabIndex, matchContentSize = false),
                             color = accentColor
                         )
                     }
@@ -368,15 +367,10 @@ fun PermissionsTabContent(
             }
             
             SettingsSection(title = stringResource(R.string.settings_editPermissionsFor, selectedName.uppercase()), cardColor = cardColor, foregroundText = foregroundText) {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                com.sharkord.android.data.model.ChannelPermission.values().forEach { permission ->
+                com.sharkord.android.data.model.ChannelPermission.entries.forEach { permission ->
                     val isAllowed = currentPermissionsMap[permission.value] == true
-                    
-                    val permissionStringId = context.resources.getIdentifier("permissions_channel_${permission.value}", "string", context.packageName)
-                    val permissionLabel = if (permissionStringId != 0) context.getString(permissionStringId) else permission.value
-                    
-                    val descStringId = context.resources.getIdentifier("permissions_channelDescriptions_${permission.value}", "string", context.packageName)
-                    val permissionDesc = if (descStringId != 0) context.getString(descStringId) else ""
+                    val permissionLabel = stringResource(permission.nameId)
+                    val permissionDesc = stringResource(permission.descriptionId)
 
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

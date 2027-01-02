@@ -3,6 +3,7 @@ package com.sharkord.android.data.network
 import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
@@ -11,6 +12,7 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.HttpUtil
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -37,6 +39,7 @@ object SharkordMediaDataSource {
             .build()
     }
 
+    @UnstableApi
     @Volatile
     private var mediaCache: SimpleCache? = null
 
@@ -112,13 +115,8 @@ private class SharkordOkHttpDataSource(
         dataSpec.httpRequestHeaders.forEach { (key, value) ->
             requestBuilder.header(key, value)
         }
-        if (dataSpec.position != 0L || dataSpec.length != C.LENGTH_UNSET.toLong()) {
-            val rangeEnd = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
-                (dataSpec.position + dataSpec.length - 1).toString()
-            } else {
-                ""
-            }
-            requestBuilder.header("Range", "bytes=${dataSpec.position}-$rangeEnd")
+        HttpUtil.buildRangeRequestHeader(dataSpec.position, dataSpec.length)?.let { range ->
+            requestBuilder.header("Range", range)
         }
 
         val executed = try {
@@ -213,7 +211,7 @@ private class SharkordOkHttpDataSource(
         return read
     }
 
-    override fun getUri(): Uri? = response?.request?.url?.toString()?.let { Uri.parse(it) } ?: dataSpec?.uri
+    override fun getUri(): Uri? = response?.request?.url?.toString()?.toUri() ?: dataSpec?.uri
 
     override fun getResponseHeaders(): Map<String, List<String>> = response?.headers?.toMultimap() ?: emptyMap()
 

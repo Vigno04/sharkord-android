@@ -3,6 +3,7 @@ import com.sharkord.android.R
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
@@ -82,8 +83,8 @@ internal class EmojiRepositoryImpl(
         val limitedRecent = recentEmojis.take(EmojiConstants.RECENT_EMOJI_LIMIT)
 
         // update shared preferences
-        sharedPreferences.edit()
-            .putString(RECENT_EMOJIS_KEY, Gson().toJson(limitedRecent, listType))
-            .apply()
+        sharedPreferences.edit {
+            putString(RECENT_EMOJIS_KEY, Gson().toJson(limitedRecent, listType))
+        }
     }
 }

@@ -1,5 +1,9 @@
 package com.sharkord.android.ui.home.components
 
+import android.annotation.SuppressLint
+import com.sharkord.android.ui.components.resetText
+import androidx.compose.foundation.text.input.TextFieldState
+import kotlinx.coroutines.flow.drop
 import com.sharkord.android.ui.theme.SharkordTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -32,9 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -104,6 +107,7 @@ import androidx.compose.material.icons.filled.ContentCopy
  *     Detached while the media viewer is open, including its exit transition.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@SuppressLint("ModifierParameter")
 @Composable
 fun ChatPanel(
     channelId: Int,
@@ -151,7 +155,7 @@ fun ChatPanel(
         )
     }
     val coroutineScope = rememberCoroutineScope()
-    var inputText by remember(channelId) { mutableStateOf(TextFieldValue("")) }
+    val inputText = remember(channelId) { TextFieldState() }
 
     val ownUserId = uiState.ownUserId
 
@@ -175,7 +179,7 @@ fun ChatPanel(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     // helper to close the keyboard and emoji picker
-    val dismissInputPanel = {
+    val dismissInputPanel: () -> Unit = {
         if (isEmojiPickerOpen) {
             isEmojiPickerOpen = false
         }
@@ -235,14 +239,17 @@ fun ChatPanel(
     }
 
     // edit mode: populate input field
-    LaunchedEffect(uiState.editingMessage) {
+    LaunchedEffect(inputText, uiState.editingMessage) {
         val editing = uiState.editingMessage
         if (editing != null) {
             val text = com.sharkord.android.utils.MessageHtmlUtils.toEditableText(editing.content)
-            inputText = TextFieldValue(text = text, selection = TextRange(text.length))
+            inputText.resetText(text)
         } else {
-            inputText = TextFieldValue("")
+            inputText.resetText()
         }
+
+        // Ignore the initial draft. Keyboard input, completions and emoji all edit this state.
+        snapshotFlow { inputText.text.toString() }.drop(1).collect { viewModel.onType(it) }
     }
 
     // The spacer after the last message always fits, even when the message does not.
@@ -389,7 +396,7 @@ fun ChatPanel(
                                         )
                                     )
                                 }
-                                android.widget.Toast.makeText(context, context.getString(R.string.common_errorDetailsCopied), android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, R.string.common_errorDetailsCopied, android.widget.Toast.LENGTH_SHORT).show()
                             }
                             viewModel.clearError()
                         },
@@ -532,7 +539,7 @@ fun ChatPanel(
                                                 playingHighlightId = parentId
                                             }
                                         } else {
-                                            android.widget.Toast.makeText(context, context.getString(R.string.chat_referencedMessageNotLoaded), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, R.string.chat_referencedMessageNotLoaded, android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     onReactionClick = { messageId, emoji ->
@@ -624,10 +631,6 @@ fun ChatPanel(
                 customEmojis = customEmojis,
                 uiState = uiState,
                 inputText = inputText,
-                onInputTextChanged = { textVal ->
-                    inputText = textVal
-                    viewModel.onType(textVal.text)
-                },
                 onSend = { text ->
                     val editing = uiState.editingMessage
                     
@@ -650,11 +653,11 @@ fun ChatPanel(
 
                     if (editing != null) {
                         viewModel.submitEdit(editing.id, processedText) {
-                            inputText = TextFieldValue("")
+                            inputText.resetText()
                         }
                     } else {
                         viewModel.sendMessage(processedText) {
-                            inputText = TextFieldValue("")
+                            inputText.resetText()
                         }
                     }
                 },
@@ -693,14 +696,14 @@ fun ChatPanel(
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
-                        Divider(color = SharkordTheme.colors.cardColor)
+                        HorizontalDivider(color = SharkordTheme.colors.cardColor)
                         
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
                                     try {
-                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
                                     } catch (e: Exception) {}
                                     showLinkMenuUrl = null
                                 }
@@ -732,7 +735,7 @@ fun ChatPanel(
                                             )
                                         )
                                     }
-                                    android.widget.Toast.makeText(context, context.getString(com.sharkord.android.R.string.chat_linkCopied), android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, com.sharkord.android.R.string.chat_linkCopied, android.widget.Toast.LENGTH_SHORT).show()
                                     showLinkMenuUrl = null
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -761,10 +764,6 @@ fun ChatPanel(
                 onCloseEmojiPicker = { isEmojiPickerOpen = false },
                 customEmojis = customEmojis,
                 inputText = inputText,
-                onInputTextChanged = { textVal ->
-                    inputText = textVal
-                },
-                onType = { text -> viewModel.onType(text) },
                 isAtBottom = isAtBottom && !isJumping,
                 bottomIndex = bottomIndex,
                 listState = listState,

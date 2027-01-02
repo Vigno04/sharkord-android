@@ -1,10 +1,12 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.components.CameraAvailability
+import com.sharkord.android.ui.components.rememberCameraAvailability
+import com.sharkord.android.ui.components.rememberCopyRecoveryCode
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import com.sharkord.android.ui.theme.SharkordTheme
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -23,18 +25,22 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
+import androidx.core.content.edit
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sharkord.android.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.pager.HorizontalPager
@@ -44,10 +50,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.foundation.Image
 import com.sharkord.android.data.network.SharkordClient
 import kotlinx.coroutines.launch
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import org.webrtc.Camera1Enumerator
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraEnumerator
@@ -229,16 +231,7 @@ fun UserSettingsScreen(
     }
 }
 
-// helper for temporary file creation
-fun createImageFile(context: Context): File {
-    val timeStamp: String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-    val storageDir: File? = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
-    return File.createTempFile(
-        "JPEG_${timeStamp}_",
-        ".jpg",
-        storageDir
-    )
-}
+private enum class ProfileImageTarget { AVATAR, BANNER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -256,64 +249,31 @@ fun ProfileTabContent(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     
-    var showAvatarPicker by remember { mutableStateOf(false) }
-    var showBannerPicker by remember { mutableStateOf(false) }
-    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    var imageTarget by rememberSaveable { mutableStateOf<ProfileImageTarget?>(null) }
     
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let {
-            if (showAvatarPicker) {
-                viewModel.uploadAvatar(context, it)
-                showAvatarPicker = false
-            } else if (showBannerPicker) {
-                viewModel.uploadBanner(context, it)
-                showBannerPicker = false
-            }
+    fun uploadImage(uri: Uri) {
+        when (imageTarget) {
+            ProfileImageTarget.AVATAR -> viewModel.uploadAvatar(context, uri)
+            ProfileImageTarget.BANNER -> viewModel.uploadBanner(context, uri)
+            null -> return
         }
-    }
-    
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success && cameraUri != null) {
-            if (showAvatarPicker) {
-                viewModel.uploadAvatar(context, cameraUri!!)
-                showAvatarPicker = false
-            } else if (showBannerPicker) {
-                viewModel.uploadBanner(context, cameraUri!!)
-                showBannerPicker = false
-            }
-        }
-    }
-    
-    fun openCamera() {
-        val file = createImageFile(context)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        cameraUri = uri
-        cameraLauncher.launch(uri)
+        imageTarget = null
     }
 
-    if (showAvatarPicker || showBannerPicker) {
+    val takePhoto = rememberTakePhotoLauncher(::uploadImage)
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { uploadImage(it) }
+    }
+
+    imageTarget?.let { target ->
         ModalBottomSheet(
-            onDismissRequest = { 
-                showAvatarPicker = false
-                showBannerPicker = false
-            },
+            onDismissRequest = { imageTarget = null },
             containerColor = cardColor
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(if (showAvatarPicker) "Update Avatar" else "Update Banner", color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(if (target == ProfileImageTarget.AVATAR) "Update Avatar" else "Update Banner", color = foregroundText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { openCamera() }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = primaryText)
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(R.string.settings_takePhoto), color = primaryText)
-                }
+                TakePhotoOption(primaryText, takePhoto)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { galleryLauncher.launch("image/*") }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -335,7 +295,7 @@ fun ProfileTabContent(
                     .size(80.dp)
                     .clip(CircleShape)
                     .background(SharkordTheme.colors.cardColor)
-                    .clickable { showAvatarPicker = true },
+                    .clickable { imageTarget = ProfileImageTarget.AVATAR },
                 contentAlignment = Alignment.Center
             ) {
                 val avatarUrl = SharkordClient.getFileUrl(uiState.user?.avatar)
@@ -369,7 +329,7 @@ fun ProfileTabContent(
                         com.sharkord.android.utils.ColorUtils.parseColorOrNull(bannerColor) ?: SharkordTheme.colors.cardColor
                     )
                     .border(1.dp, SharkordTheme.colors.dividerColor, RoundedCornerShape(8.dp))
-                    .clickable { showBannerPicker = true },
+                    .clickable { imageTarget = ProfileImageTarget.BANNER },
                 contentAlignment = Alignment.Center
             ) {
                 val bannerUrl = SharkordClient.getFileUrl(uiState.user?.banner)
@@ -574,12 +534,11 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
     val context = LocalContext.current
     
     // screen share options derived from device capabilities
-    val availableScreenShareResolutions = remember {
+    val displayMetrics = LocalResources.current.displayMetrics
+    val w = displayMetrics.widthPixels
+    val h = displayMetrics.heightPixels
+    val availableScreenShareResolutions = remember(w, h) {
         try {
-            val displayMetrics = context.resources.displayMetrics
-            val w = displayMetrics.widthPixels
-            val h = displayMetrics.heightPixels
-            val nativeRes = "${maxOf(w, h)}x${minOf(w, h)}"
             val resList = mutableListOf(
                 "${w}x${h} (Native)",
                 "${w / 2}x${h / 2} (1/2 Native)",
@@ -593,20 +552,22 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
         }
     }
     
-    val availableScreenShareFpsList = remember {
+    val display = androidx.compose.ui.platform.LocalView.current.display
+    val availableScreenShareFpsList = remember(display) {
         try {
-            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
-            val maxRefreshRate = windowManager.defaultDisplay.refreshRate.toInt()
+            val maxRefreshRate = display?.refreshRate?.toInt() ?: 60
             val fpsList = mutableListOf(maxRefreshRate, 120, 60, 30, 15)
             fpsList.filter { it <= maxRefreshRate }.distinct().sortedDescending()
         } catch (e: Exception) {
             listOf(60, 30, 15)
         }
     }
+    val cameras = rememberCameraAvailability() ?: CameraAvailability.None
     var availableFrontFormats by remember { mutableStateOf<List<String>>(emptyList()) }
     var availableBackFormats by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(cameras) {
+        if (!cameras.hasFrontOrBack) return@LaunchedEffect
         try {
             val enumerator: CameraEnumerator = if (Camera2Enumerator.isSupported(context)) {
                 Camera2Enumerator(context)
@@ -650,10 +611,10 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
             e.printStackTrace()
         }
         
-        if (availableFrontFormats.isEmpty()) {
+        if (cameras.front && availableFrontFormats.isEmpty()) {
             availableFrontFormats = listOf("1280x720 @ 30fps")
         }
-        if (availableBackFormats.isEmpty()) {
+        if (cameras.back && availableBackFormats.isEmpty()) {
             availableBackFormats = listOf("1280x720 @ 30fps")
         }
     }
@@ -733,105 +694,111 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
     Spacer(modifier = Modifier.height(16.dp))
 
     SettingsSection(title = stringResource(com.sharkord.android.R.string.settings_videoSettingsGroup), cardColor = cardColor, foregroundText = foregroundText) {
-        ExposedDropdownMenuBox(
-            expanded = expandedCamera,
-            onExpandedChange = { expandedCamera = !expandedCamera },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedTextField(
-                value = defaultCamera,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.settings_defaultCamera)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCamera) },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+        if (cameras.canSwitch) {
+            ExposedDropdownMenuBox(
+                expanded = expandedCamera,
+                onExpandedChange = { expandedCamera = !expandedCamera },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = defaultCamera,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_defaultCamera)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCamera) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                    )
                 )
-            )
-            ExposedDropdownMenu(expanded = expandedCamera, onDismissRequest = { expandedCamera = false }) {
-                listOf("Front", "Back").forEach { cam ->
-                    DropdownMenuItem(text = { Text(cam) }, onClick = { viewModel.saveDefaultCamera(cam); expandedCamera = false })
+                ExposedDropdownMenu(expanded = expandedCamera, onDismissRequest = { expandedCamera = false }) {
+                    listOf("Front", "Back").forEach { cam ->
+                        DropdownMenuItem(text = { Text(cam) }, onClick = { viewModel.saveDefaultCamera(cam); expandedCamera = false })
+                    }
                 }
             }
-        }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(stringResource(R.string.settings_frontCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        ExposedDropdownMenuBox(
-            expanded = expandedFrontVideoResolution,
-            onExpandedChange = { expandedFrontVideoResolution = !expandedFrontVideoResolution },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedTextField(
-                value = "$frontVideoResolution @ ${frontVideoFps}fps",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFrontVideoResolution) },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
-                )
-            )
-            ExposedDropdownMenu(expanded = expandedFrontVideoResolution, onDismissRequest = { expandedFrontVideoResolution = false }) {
-                availableFrontFormats.forEach { formatStr ->
-                    DropdownMenuItem(text = { Text(formatStr) }, onClick = { 
-                        val parts = formatStr.split(" @ ")
-                        viewModel.saveFrontVideoResolution(parts[0])
-                        viewModel.saveFrontVideoFps(parts[1].replace("fps", "").trim().toInt())
-                        expandedFrontVideoResolution = false 
-                    })
-                }
-            }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(stringResource(R.string.settings_backCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        ExposedDropdownMenuBox(
-            expanded = expandedBackVideoResolution,
-            onExpandedChange = { expandedBackVideoResolution = !expandedBackVideoResolution },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedTextField(
-                value = "$backVideoResolution @ ${backVideoFps}fps",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBackVideoResolution) },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+        if (cameras.front) {
+            Text(stringResource(R.string.settings_frontCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            ExposedDropdownMenuBox(
+                expanded = expandedFrontVideoResolution,
+                onExpandedChange = { expandedFrontVideoResolution = !expandedFrontVideoResolution },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = "$frontVideoResolution @ ${frontVideoFps}fps",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFrontVideoResolution) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                    )
                 )
-            )
-            ExposedDropdownMenu(expanded = expandedBackVideoResolution, onDismissRequest = { expandedBackVideoResolution = false }) {
-                availableBackFormats.forEach { formatStr ->
-                    DropdownMenuItem(text = { Text(formatStr) }, onClick = { 
-                        val parts = formatStr.split(" @ ")
-                        viewModel.saveBackVideoResolution(parts[0])
-                        viewModel.saveBackVideoFps(parts[1].replace("fps", "").trim().toInt())
-                        expandedBackVideoResolution = false 
-                    })
+                ExposedDropdownMenu(expanded = expandedFrontVideoResolution, onDismissRequest = { expandedFrontVideoResolution = false }) {
+                    availableFrontFormats.forEach { formatStr ->
+                        DropdownMenuItem(text = { Text(formatStr) }, onClick = {
+                            val parts = formatStr.split(" @ ")
+                            viewModel.saveFrontVideoResolution(parts[0])
+                            viewModel.saveFrontVideoFps(parts[1].replace("fps", "").trim().toInt())
+                            expandedFrontVideoResolution = false
+                        })
+                    }
                 }
             }
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.settings_mirrorOwnVideoLabel), color = foregroundText, modifier = Modifier.weight(1f))
-            Switch(checked = mirrorFrontCamera, onCheckedChange = { viewModel.saveMirrorFrontCamera(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
-        }
-        
-        Spacer(modifier = Modifier.height(16.dp))
 
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+        if (cameras.back) {
+            Text(stringResource(R.string.settings_backCameraSettings), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            ExposedDropdownMenuBox(
+                expanded = expandedBackVideoResolution,
+                onExpandedChange = { expandedBackVideoResolution = !expandedBackVideoResolution },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = "$backVideoResolution @ ${backVideoFps}fps",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_cameraFormatLabel)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBackVideoResolution) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = foregroundText, unfocusedTextColor = primaryText
+                    )
+                )
+                ExposedDropdownMenu(expanded = expandedBackVideoResolution, onDismissRequest = { expandedBackVideoResolution = false }) {
+                    availableBackFormats.forEach { formatStr ->
+                        DropdownMenuItem(text = { Text(formatStr) }, onClick = {
+                            val parts = formatStr.split(" @ ")
+                            viewModel.saveBackVideoResolution(parts[0])
+                            viewModel.saveBackVideoFps(parts[1].replace("fps", "").trim().toInt())
+                            expandedBackVideoResolution = false
+                        })
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+        if (cameras.front) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.settings_mirrorOwnVideoLabel), color = foregroundText, modifier = Modifier.weight(1f))
+                Switch(checked = mirrorFrontCamera, onCheckedChange = { viewModel.saveMirrorFrontCamera(it) }, colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f)))
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
         ExposedDropdownMenuBox(
             expanded = expandedVideoCodec,
             onExpandedChange = { expandedVideoCodec = !expandedVideoCodec },
@@ -974,22 +941,20 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
 
 @Composable
 fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregroundText: Color, primaryText: Color, accentColor: Color) {
-    val current by viewModel.currentPassword.collectAsState()
-    val new by viewModel.newPassword.collectAsState()
-    val confirm by viewModel.confirmNewPassword.collectAsState()
-    val recoveryPassword by viewModel.recoveryCodePassword.collectAsState()
+    val current = viewModel.currentPassword
+    val new = viewModel.newPassword
+    val confirm = viewModel.confirmNewPassword
+    val recoveryPassword = viewModel.recoveryCodePassword
     val generatedRecoveryCode by viewModel.generatedRecoveryCode.collectAsState()
     val isGeneratingRecoveryCode by viewModel.isGeneratingRecoveryCode.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
-    val context = LocalContext.current
+    val copyRecoveryCode = rememberCopyRecoveryCode()
     
     SettingsSection(title = stringResource(com.sharkord.android.R.string.settings_passwordTitle), cardColor = cardColor, foregroundText = foregroundText) {
-        OutlinedTextField(
-            value = current,
-            onValueChange = { viewModel.currentPassword.value = it },
+        OutlinedSecureTextField(
+            state = current,
             label = { Text(stringResource(R.string.settings_currentPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -997,11 +962,10 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             )
         )
         Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = new,
-            onValueChange = { viewModel.newPassword.value = it },
+        OutlinedSecureTextField(
+            state = new,
             label = { Text(stringResource(R.string.settings_newPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -1009,11 +973,10 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             )
         )
         Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = confirm,
-            onValueChange = { viewModel.confirmNewPassword.value = it },
+        OutlinedSecureTextField(
+            state = confirm,
             label = { Text(stringResource(R.string.settings_confirmNewPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -1025,7 +988,7 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             onClick = { viewModel.updatePassword() },
             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
             modifier = Modifier.align(Alignment.End),
-            enabled = !uiState.isSavingPassword && current.isNotEmpty() && new.isNotEmpty() && confirm.isNotEmpty()
+            enabled = !uiState.isSavingPassword && current.text.isNotEmpty() && new.text.isNotEmpty() && confirm.text.isNotEmpty()
         ) {
             if (uiState.isSavingPassword) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SharkordTheme.colors.foregroundText)
@@ -1063,8 +1026,7 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
                     )
                     OutlinedButton(
                         onClick = {
-                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(generatedRecoveryCode!!))
-                            android.widget.Toast.makeText(context, context.getString(R.string.common_copied), android.widget.Toast.LENGTH_SHORT).show()
+                            copyRecoveryCode(generatedRecoveryCode!!)
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1075,11 +1037,10 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        OutlinedTextField(
-            value = recoveryPassword,
-            onValueChange = { viewModel.recoveryCodePassword.value = it },
+        OutlinedSecureTextField(
+            state = recoveryPassword,
             label = { Text(stringResource(R.string.settings_currentPasswordLabel), color = primaryText) },
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -1091,7 +1052,7 @@ fun PasswordTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foreg
             onClick = { viewModel.generateRecoveryCode() },
             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
             modifier = Modifier.align(Alignment.End),
-            enabled = !isGeneratingRecoveryCode && recoveryPassword.isNotEmpty()
+            enabled = !isGeneratingRecoveryCode && recoveryPassword.text.isNotEmpty()
         ) {
             if (isGeneratingRecoveryCode) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SharkordTheme.colors.foregroundText)
@@ -1116,18 +1077,9 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
     var expandedFreq by remember { mutableStateOf(false) }
 
     var isBatteryOptimized by remember { mutableStateOf(true) }
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
-                isBatteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+    LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        val powerManager = requireNotNull(context.getSystemService<android.os.PowerManager>())
+        isBatteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
 
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1143,7 +1095,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
     }
 
     // helper to schedule work
-    val updateWorkManager = { freq: String ->
+    val updateWorkManager: (String) -> Unit = { freq ->
         if (freq != "Off") checkAndRequestPermission()
         val workManager = androidx.work.WorkManager.getInstance(context)
         when (freq) {
@@ -1181,7 +1133,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = allMessages, 
                 onCheckedChange = { 
                     allMessages = it
-                    prefs.edit().putBoolean("notif_all_messages", it).apply()
+                    prefs.edit { putBoolean("notif_all_messages", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1198,7 +1150,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = mentionsOnly, 
                 onCheckedChange = { 
                     mentionsOnly = it
-                    prefs.edit().putBoolean("notif_mentions_only", it).apply()
+                    prefs.edit { putBoolean("notif_mentions_only", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1215,7 +1167,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = dmNotifications, 
                 onCheckedChange = { 
                     dmNotifications = it
-                    prefs.edit().putBoolean("notif_dms", it).apply()
+                    prefs.edit { putBoolean("notif_dms", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1232,7 +1184,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                 checked = repliesNotifications, 
                 onCheckedChange = { 
                     repliesNotifications = it
-                    prefs.edit().putBoolean("notif_replies", it).apply()
+                    prefs.edit { putBoolean("notif_replies", it) }
                     if (it) checkAndRequestPermission()
                 }, 
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
@@ -1269,7 +1221,7 @@ fun NotificationsTabContent(cardColor: Color, foregroundText: Color, primaryText
                     DropdownMenuItem(text = { Text(freq) }, onClick = { 
                         syncFreq = freq
                         expandedFreq = false
-                        prefs.edit().putString("notif_sync_freq", freq).apply()
+                        prefs.edit { putString("notif_sync_freq", freq) }
                         updateWorkManager(freq)
                     })
                 }
@@ -1323,7 +1275,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
     val enableFloatingPip by viewModel.enableFloatingPip.collectAsState()
 
     val displaySize = if (maxDiskCacheMb >= 1024) {
-        String.format(java.util.Locale.US, "%.1f GB", maxDiskCacheMb / 1024f)
+        "%.1f GB".format(java.util.Locale.US, maxDiskCacheMb / 1024f)
     } else {
         "${maxDiskCacheMb} MB"
     }
@@ -1386,7 +1338,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
                         if (!android.provider.Settings.canDrawOverlays(context)) {
                             val intent = Intent(
                                 android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
+                                "package:${context.packageName}".toUri()
                             )
                             overlayPermissionLauncher.launch(intent)
                         } else {
@@ -1411,7 +1363,7 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
                 checked = checkUpdatesOnStartup,
                 onCheckedChange = { enabled ->
                     checkUpdatesOnStartup = enabled
-                    updatePrefs.edit().putBoolean("never_remind_updates", !enabled).apply()
+                    updatePrefs.edit { putBoolean("never_remind_updates", !enabled) }
                 },
                 colors = SwitchDefaults.colors(checkedThumbColor = accentColor, checkedTrackColor = accentColor.copy(alpha = 0.5f))
             )
@@ -1465,10 +1417,11 @@ fun AppSettingsTabContent(viewModel: UserSettingsViewModel, cardColor: Color, fo
             Text(displaySize, color = accentColor, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
+        val sliderState = rememberSliderState(trackRange = 50f..10000f)
+        sliderState.value = maxDiskCacheMb.toFloat()
         Slider(
-            value = maxDiskCacheMb.toFloat(),
+            state = sliderState,
             onValueChange = { viewModel.saveMaxDiskCacheMb(it.toInt()) },
-            valueRange = 50f..10000f,
             colors = SliderDefaults.colors(
                 thumbColor = accentColor,
                 activeTrackColor = accentColor,
@@ -1608,7 +1561,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vigno04/sharkord-android"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/Vigno04/sharkord-android".toUri())
                     context.startActivity(intent)
                 }
                 .padding(vertical = 8.dp),
@@ -1627,7 +1580,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Vigno04/sharkord-android/issues/new"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/Vigno04/sharkord-android/issues/new".toUri())
                     context.startActivity(intent)
                 }
                 .padding(vertical = 8.dp),
@@ -1649,6 +1602,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
     if (crashFiles.isNotEmpty()) {
         Spacer(modifier = Modifier.height(16.dp))
         SettingsSection(title = stringResource(R.string.settings_infoTabCrashLogs), cardColor = cardColor, foregroundText = foregroundText) {
+            val shareTitle = stringResource(R.string.settings_infoTabShareCrashLog)
             crashFiles.forEach { file ->
                 Row(
                     modifier = Modifier
@@ -1660,7 +1614,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
                                 putExtra(Intent.EXTRA_STREAM, uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.settings_infoTabShareCrashLog)))
+                            context.startActivity(Intent.createChooser(intent, shareTitle))
                         }
                         .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1695,7 +1649,7 @@ fun InfoTabContent(cardColor: Color, foregroundText: Color, primaryText: Color, 
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo!!.releaseUrl))
+                            val intent = Intent(Intent.ACTION_VIEW, updateInfo!!.releaseUrl.toUri())
                             context.startActivity(intent)
                             showUpdateDialog = false
                         },

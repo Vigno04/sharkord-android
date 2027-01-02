@@ -1,5 +1,9 @@
 package com.sharkord.android.data.network
 
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -12,6 +16,21 @@ import kotlin.math.min
 
 object ParallelDownloader {
 
+    /**
+     * @param url Download URL, which may contain spaces in the file name.
+     * @param position Zero-based offset of the first byte.
+     * @param length Byte count, or [C.LENGTH_UNSET] to read to the end.
+     */
+    @OptIn(UnstableApi::class)
+    private fun downloadRequest(url: String, position: Long = 0, length: Long = C.LENGTH_UNSET.toLong()): Request {
+        val builder = Request.Builder()
+            .url(url.replace(" ", "%20"))
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+        HttpUtil.buildRangeRequestHeader(position, length)?.let { range -> builder.header("Range", range) }
+        return builder.build()
+    }
+
+    @OptIn(UnstableApi::class)
     suspend fun downloadFile(
         client: OkHttpClient,
         url: String,
@@ -19,15 +38,9 @@ object ParallelDownloader {
         minChunkSize: Long = 1024 * 1024, // 1MB minimum chunk size
         maxConcurrency: Int = 4
     ): Boolean = withContext(Dispatchers.IO) {
-        val safeUrl = url.replace(" ", "%20")
-        
         // try to get file size and check range support using a 0-0 byte GET request
         // head requests are not supported by server
-        val checkRequest = Request.Builder()
-            .url(safeUrl)
-            .header("Range", "bytes=0-0")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            .build()
+        val checkRequest = downloadRequest(url, length = 1)
 
         val response = try {
             client.newCall(checkRequest).execute()
@@ -42,12 +55,10 @@ object ParallelDownloader {
 
         if (response.code == 200) {
             return@withContext try {
-                response.body?.let { body ->
-                    destFile.outputStream().use { out ->
-                        body.byteStream().copyTo(out)
-                    }
-                    true
-                } ?: false
+                destFile.outputStream().use { out ->
+                    response.body.byteStream().copyTo(out)
+                }
+                true
             } catch (e: Exception) {
                 false
             } finally {
@@ -55,15 +66,14 @@ object ParallelDownloader {
             }
         }
 
-        // response is 206 Partial Content
-        var contentLength = -1L
-        val contentRange = response.header("Content-Range")
-        if (contentRange != null && contentRange.contains("/")) {
-            contentLength = contentRange.substringAfter("/").toLongOrNull() ?: -1L
+        val contentLength = response.use {
+            try {
+                HttpUtil.getDocumentSize(it.header("Content-Range"))
+            } catch (_: NumberFormatException) {
+                // Treat a size outside the Long range as unknown and download sequentially.
+                C.LENGTH_UNSET.toLong()
+            }
         }
-        
-        // close the check response
-        response.close()
 
         if (contentLength <= 0 || contentLength <= minChunkSize) {
             // fallback to sequential download
@@ -105,31 +115,21 @@ object ParallelDownloader {
         start: Long,
         end: Long
     ): Boolean {
-        val safeUrl = url.replace(" ", "%20")
-        val request = Request.Builder()
-            .url(safeUrl)
-            .header("Range", "bytes=$start-$end")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            .build()
+        val request = downloadRequest(url, position = start, length = end - start + 1)
 
         return try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful || response.code == 206) {
-                    val body = response.body
-                    if (body != null) {
-                        RandomAccessFile(destFile, "rw").use { raf ->
-                            raf.seek(start)
-                            val inputStream = body.byteStream()
-                            val buffer = ByteArray(8192)
-                            var read: Int
-                            while (inputStream.read(buffer).also { read = it } != -1) {
-                                raf.write(buffer, 0, read)
-                            }
+                    RandomAccessFile(destFile, "rw").use { raf ->
+                        raf.seek(start)
+                        val inputStream = response.body.byteStream()
+                        val buffer = ByteArray(8192)
+                        var read: Int
+                        while (inputStream.read(buffer).also { read = it } != -1) {
+                            raf.write(buffer, 0, read)
                         }
-                        true
-                    } else {
-                        false
                     }
+                    true
                 } else {
                     false
                 }
@@ -140,20 +140,14 @@ object ParallelDownloader {
     }
 
     suspend fun downloadSequential(client: OkHttpClient, url: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
-        val safeUrl = url.replace(" ", "%20")
-        val request = Request.Builder()
-            .url(safeUrl)
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            .build()
+        val request = downloadRequest(url)
         return@withContext try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    response.body?.let { body ->
-                        destFile.outputStream().use { out ->
-                            body.byteStream().copyTo(out)
-                        }
-                        true
-                    } ?: false
+                    destFile.outputStream().use { out ->
+                        response.body.byteStream().copyTo(out)
+                    }
+                    true
                 } else {
                     false
                 }
@@ -169,34 +163,24 @@ object ParallelDownloader {
         destFile: File,
         bytesToDownload: Long
     ): Boolean = withContext(Dispatchers.IO) {
-        val safeUrl = url.replace(" ", "%20")
-        val request = Request.Builder()
-            .url(safeUrl)
-            .header("Range", "bytes=0-${bytesToDownload - 1}")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            .build()
+        val request = downloadRequest(url, length = bytesToDownload)
 
         return@withContext try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful || response.code == 206) {
-                    val body = response.body
-                    if (body != null) {
-                        val input = body.byteStream()
-                        destFile.outputStream().use { out ->
-                            val buffer = ByteArray(8192)
-                            var total = 0L
-                            while (total < bytesToDownload) {
-                                val toRead = minOf(buffer.size.toLong(), bytesToDownload - total).toInt()
-                                val read = input.read(buffer, 0, toRead)
-                                if (read == -1) break
-                                out.write(buffer, 0, read)
-                                total += read
-                            }
+                    val input = response.body.byteStream()
+                    destFile.outputStream().use { out ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (total < bytesToDownload) {
+                            val toRead = minOf(buffer.size.toLong(), bytesToDownload - total).toInt()
+                            val read = input.read(buffer, 0, toRead)
+                            if (read == -1) break
+                            out.write(buffer, 0, read)
+                            total += read
                         }
-                        true
-                    } else {
-                        false
                     }
+                    true
                 } else if (response.code == 416) {
                     // if the file is smaller than the requested range, some servers return 416
                     response.close()

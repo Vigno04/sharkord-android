@@ -1,5 +1,6 @@
 package com.sharkord.android.audio
 
+import com.sharkord.android.utils.vibrateBriefly
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -606,8 +607,7 @@ object SoundEngine {
 
             try {
                 val context = com.sharkord.android.data.network.SharkordClient.applicationContext
-                val audioManager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
-                
+
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -628,13 +628,7 @@ object SoundEngine {
 
                 // vibrate
                 try {
-                    val vibrator = com.sharkord.android.data.network.SharkordClient.applicationContext.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        vibrator.vibrate(android.os.VibrationEffect.createOneShot(50, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        vibrator.vibrate(50)
-                    }
+                    context.vibrateBriefly()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }

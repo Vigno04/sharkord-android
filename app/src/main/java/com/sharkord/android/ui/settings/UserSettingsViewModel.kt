@@ -1,5 +1,7 @@
 package com.sharkord.android.ui.settings
 
+import com.sharkord.android.ui.components.resetText
+import androidx.compose.foundation.text.input.TextFieldState
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -32,12 +34,12 @@ class UserSettingsViewModel : ViewModel() {
     var bannerColor = MutableStateFlow("#FFFFFF")
 
     // password Fields
-    var currentPassword = MutableStateFlow("")
-    var newPassword = MutableStateFlow("")
-    var confirmNewPassword = MutableStateFlow("")
+    val currentPassword = TextFieldState()
+    val newPassword = TextFieldState()
+    val confirmNewPassword = TextFieldState()
 
     // recovery code fields
-    var recoveryCodePassword = MutableStateFlow("")
+    val recoveryCodePassword = TextFieldState()
     var generatedRecoveryCode = MutableStateFlow<String?>(null)
     var isGeneratingRecoveryCode = MutableStateFlow(false)
 
@@ -164,15 +166,15 @@ class UserSettingsViewModel : ViewModel() {
             _uiState.value = _uiState.value.copy(isSavingPassword = true, error = null, successMessage = null)
             try {
                 val input = JsonObject().apply {
-                    addProperty("currentPassword", currentPassword.value)
-                    addProperty("newPassword", newPassword.value)
-                    addProperty("confirmNewPassword", confirmNewPassword.value)
+                    addProperty("currentPassword", currentPassword.text.toString())
+                    addProperty("newPassword", newPassword.text.toString())
+                    addProperty("confirmNewPassword", confirmNewPassword.text.toString())
                 }
                 SharkordClient.webSocket.sendMutationAwait("users.updatePassword", input)
                 _uiState.value = _uiState.value.copy(successMessage = "Password updated successfully")
-                currentPassword.value = ""
-                newPassword.value = ""
-                confirmNewPassword.value = ""
+                currentPassword.resetText()
+                newPassword.resetText()
+                confirmNewPassword.resetText()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to update password")
             } finally {
@@ -187,13 +189,13 @@ class UserSettingsViewModel : ViewModel() {
             _uiState.value = _uiState.value.copy(error = null, successMessage = null)
             try {
                 val input = JsonObject().apply {
-                    addProperty("password", recoveryCodePassword.value)
+                    addProperty("password", recoveryCodePassword.text.toString())
                 }
                 val result = SharkordClient.webSocket.sendMutationAwait("users.generateRecoveryCode", input)
                 val code = result.get("code")?.asString
                     ?: throw Exception("Missing recovery code in server response")
                 generatedRecoveryCode.value = code
-                recoveryCodePassword.value = ""
+                recoveryCodePassword.resetText()
                 _uiState.value = _uiState.value.copy(successMessage = "Recovery code generated")
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to generate recovery code")

@@ -1,13 +1,16 @@
 package com.sharkord.android.ui.home.components.chat
 
+import com.sharkord.android.ui.components.CameraAvailability
+import com.sharkord.android.ui.components.rememberCameraAvailability
 import com.sharkord.android.ui.theme.SharkordTheme
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
@@ -15,6 +18,7 @@ import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.VideoEncoderSettings
@@ -42,7 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,8 +54,6 @@ import androidx.core.content.ContextCompat
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import com.sharkord.android.data.network.SharkordClient
 
 @Composable
@@ -61,6 +63,21 @@ fun CameraCaptureScreen(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    // A lens may have disappeared since the attachment menu was opened.
+    val cameras = rememberCameraAvailability()
+    if (cameras == null) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    if (!cameras.hasFrontOrBack) {
+        LaunchedEffect(Unit) {
+            Toast.makeText(context, com.sharkord.android.R.string.camera_unavailable, Toast.LENGTH_SHORT).show()
+            onClose()
+        }
+        return
+    }
     var hasPermissions by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
@@ -105,6 +122,7 @@ fun CameraCaptureScreen(
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun CameraPreviewContent(
     onPhotoCaptured: (String, Uri) -> Unit,
@@ -114,70 +132,71 @@ private fun CameraPreviewContent(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var previewUseCase by remember { mutableStateOf<Preview?>(null) }
-    var imageCaptureUseCase by remember { mutableStateOf<ImageCapture?>(null) }
-    var videoCaptureUseCase by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var isCompressing by remember { mutableStateOf(false) }
-    
-    var cameraControl by remember { mutableStateOf<CameraControl?>(null) }
-    var cameraInfo by remember { mutableStateOf<CameraInfo?>(null) }
-    
-    var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var preferFront by remember { mutableStateOf(false) }
+    var canSwitch by remember { mutableStateOf(false) }
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var cameraFailed by remember { mutableStateOf(false) }
 
-    val cameraExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
+    val previewView = remember(context) { PreviewView(context) }
+    val preview = remember(previewView) {
+        Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+    }
+    val imageCapture = remember {
+        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+    }
+    val videoCapture = remember {
+        val recorder = Recorder.Builder()
+            .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
+            .build()
+        VideoCapture.withOutput(recorder)
+    }
 
-    val previewView = remember { PreviewView(context) }
-
-    val bindCamera = {
-        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-        cameraProviderFuture.addListener({
-            val cameraProvider = cameraProviderFuture.get()
-
-            previewUseCase = Preview.Builder().build().also {
-                it.setSurfaceProvider(previewView.surfaceProvider)
-            }
-
-            imageCaptureUseCase = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .build()
-
-            val recorder = Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
-                .build()
-            videoCaptureUseCase = VideoCapture.withOutput(recorder)
-
-            val cameraSelector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
-
+    DisposableEffect(lifecycleOwner, previewView, preferFront) {
+        cameraFailed = false
+        canSwitch = false
+        var disposed = false
+        var boundProvider: ProcessCameraProvider? = null
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            // The dialog can close while CameraX is initializing.
+            if (disposed) return@addListener
             try {
-                cameraProvider.unbindAll()
-                val camera = cameraProvider.bindToLifecycle(
-                    lifecycleOwner,
-                    cameraSelector,
-                    previewUseCase,
-                    imageCaptureUseCase,
-                    videoCaptureUseCase
+                val provider = future.get()
+                val cameras = CameraAvailability(
+                    front = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA),
+                    back = provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
                 )
-                cameraControl = camera.cameraControl
-                cameraInfo = camera.cameraInfo
-            } catch (exc: Exception) {
-                Log.e("CameraCaptureScreen", "Use case binding failed", exc)
+                // Binding all three use cases can fail on just one of the two cameras.
+                canSwitch = cameras.canSwitch
+                val facing = cameras.selectLens(preferFront)
+                if (facing == null) {
+                    cameraFailed = true
+                    return@addListener
+                }
+                val selector = CameraSelector.Builder().requireLensFacing(facing).build()
+                boundCamera = provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, videoCapture)
+                boundProvider = provider
+                lensFacing = facing
+            } catch (e: Exception) {
+                Log.e("CameraCaptureScreen", "Cannot start camera", e)
+                cameraFailed = true
             }
         }, ContextCompat.getMainExecutor(context))
-    }
 
-    LaunchedEffect(lensFacing) {
-        bindCamera()
-    }
-
-    DisposableEffect(Unit) {
         onDispose {
+            disposed = true
             activeRecording?.stop()
-            cameraExecutor.shutdown()
+            boundProvider?.unbind(preview, imageCapture, videoCapture)
+            boundCamera = null
         }
     }
 
+    val cameraInfo = boundCamera?.cameraInfo
+    val cameraControl = boundCamera?.cameraControl
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { previewView },
@@ -185,11 +204,9 @@ private fun CameraPreviewContent(
                 .pointerInput(cameraInfo, cameraControl) {
                     detectTransformGestures { _, _, zoom, _ ->
                         if (cameraInfo != null && cameraControl != null) {
-                            val currentZoomRatio = cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
-                            val minZoomRatio = cameraInfo?.zoomState?.value?.minZoomRatio ?: 1f
-                            val maxZoomRatio = cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
-                            val newZoomRatio = (currentZoomRatio * zoom).coerceIn(minZoomRatio, maxZoomRatio)
-                            cameraControl?.setZoomRatio(newZoomRatio)
+                            val state = cameraInfo.zoomState.value ?: return@detectTransformGestures
+                            val newZoomRatio = (state.zoomRatio * zoom).coerceIn(state.minZoomRatio, state.maxZoomRatio)
+                            cameraControl.setZoomRatio(newZoomRatio)
                         }
                     }
                 }
@@ -200,33 +217,41 @@ private fun CameraPreviewContent(
                                 val factory = previewView.meteringPointFactory
                                 val point = factory.createPoint(offset.x, offset.y)
                                 val action = FocusMeteringAction.Builder(point).build()
-                                cameraControl?.startFocusAndMetering(action)
+                                cameraControl.startFocusAndMetering(action)
                             }
                         }
                     )
                 }
         )
 
-        // Close button
+        val controlTint = if (boundCamera == null) Color.White else SharkordTheme.colors.foregroundText
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopStart).padding(top = 32.dp, start = 16.dp)
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = SharkordTheme.colors.foregroundText)
+            Icon(Icons.Default.Close, contentDescription = "Close", tint = controlTint)
         }
 
-        // Flip Camera button
-        IconButton(
-            onClick = {
-                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                    CameraSelector.LENS_FACING_BACK
-                } else {
-                    CameraSelector.LENS_FACING_FRONT
-                }
-            },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 16.dp)
-        ) {
-            Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Flip Camera", tint = SharkordTheme.colors.foregroundText)
+        if (canSwitch && activeRecording == null && !isRecording && !isCompressing) {
+            IconButton(
+                onClick = { preferFront = !preferFront },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 16.dp)
+            ) {
+                Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Flip Camera", tint = controlTint)
+            }
+        }
+
+        if (boundCamera == null) {
+            if (cameraFailed) {
+                Text(
+                    text = stringResource(com.sharkord.android.R.string.camera_unavailable),
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
+            return@Box
         }
 
         // Recording Indicator
@@ -255,12 +280,11 @@ private fun CameraPreviewContent(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = {
-                            if (isRecording) {
+                            if (activeRecording != null) {
                                 activeRecording?.stop()
-                                activeRecording = null
                             } else {
                                 // Take Photo
-                                val imageCapture = imageCaptureUseCase ?: return@detectTapGestures
+                                val mirror = lensFacing == androidx.camera.core.CameraSelector.LENS_FACING_FRONT
                                 imageCapture.targetRotation = previewView.display?.rotation ?: android.view.Surface.ROTATION_0
                                 imageCapture.takePicture(
                                     ContextCompat.getMainExecutor(context),
@@ -272,7 +296,7 @@ private fun CameraPreviewContent(
                                             matrix.postRotate(rotationDegrees.toFloat())
                                             
                                             // mirror front camera
-                                            if (lensFacing == androidx.camera.core.CameraSelector.LENS_FACING_FRONT) {
+                                            if (mirror) {
                                                 matrix.postScale(-1f, 1f)
                                             }
                                             
@@ -318,9 +342,8 @@ private fun CameraPreviewContent(
                             }
                         },
                         onLongPress = {
-                            if (!isRecording) {
+                            if (!isRecording && activeRecording == null) {
                                 // Start Video Recording
-                                val videoCapture = videoCaptureUseCase ?: return@detectTapGestures
                                 val name = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
                                 val file = File(context.cacheDir, "${name}.mp4")
                                 val outputOptions = FileOutputOptions.Builder(file).build()
@@ -338,6 +361,7 @@ private fun CameraPreviewContent(
                                                 isRecording = true
                                             }
                                             is VideoRecordEvent.Finalize -> {
+                                                activeRecording = null
                                                 isRecording = false
                                                 if (!recordEvent.hasError()) {
                                                     if (SharkordClient.session.compressMedia) {

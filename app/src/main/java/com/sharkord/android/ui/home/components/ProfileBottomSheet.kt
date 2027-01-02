@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.Block
@@ -25,17 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
 import com.sharkord.android.R
 import com.sharkord.android.data.model.Role
 import com.sharkord.android.data.model.User
 import com.sharkord.android.data.network.SharkordClient
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +63,10 @@ fun ProfileBottomSheet(
     val primaryText = colors.primaryText
     val foregroundText = colors.foregroundText
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -81,7 +85,7 @@ fun ProfileBottomSheet(
                     .height(120.dp)
                     .background(
                         try {
-                            Color(android.graphics.Color.parseColor(currentUser?.bannerColor ?: "#2B2B2B"))
+                            currentUser?.bannerColor?.let { Color(it.toColorInt()) } ?: Color(0xFF2B2B2B)
                         } catch (e: Exception) {
                             cardColor
                         }
@@ -159,7 +163,7 @@ fun ProfileBottomSheet(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Divider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
+                    HorizontalDivider(color = SharkordTheme.colors.foregroundText.copy(alpha = 0.1f))
 
                     if (!currentUser?.bio.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -172,7 +176,7 @@ fun ProfileBottomSheet(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = currentUser.bio!!,
+                            text = currentUser.bio,
                             color = primaryText,
                             fontSize = 14.sp
                         )
@@ -195,7 +199,7 @@ fun ProfileBottomSheet(
                         ) {
                             userRoles.forEach { role ->
                                 val roleColor = try {
-                                    Color(android.graphics.Color.parseColor(role.color))
+                                    Color(role.color.toColorInt())
                                 } catch (e: Exception) {
                                     SharkordTheme.colors.primaryText.copy(alpha = 0.6f)
                                 }
@@ -219,7 +223,7 @@ fun ProfileBottomSheet(
                     if (currentUser?.createdAt != null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         val date = Date(currentUser.createdAt)
-                        val formatter = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                        val formatter = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
                         Text(
                             text = stringResource(R.string.common_memberSince, formatter.format(date)),
                             color = SharkordTheme.colors.primaryText.copy(alpha = 0.6f),
@@ -277,7 +281,7 @@ fun ProfileBottomSheet(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                                Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(stringResource(R.string.chat_chatPrivately))
                             }
