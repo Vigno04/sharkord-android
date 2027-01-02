@@ -15,10 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -49,8 +48,8 @@ import com.sharkord.android.ui.home.components.MediaTransformState
 import com.sharkord.android.ui.theme.SharkordTheme
 
 /**
- * Displays one attachment over the chat. Key this composable by message and file ID
- * when browsing so each attachment starts with its own fitted transform.
+ * Keep this composable mounted while browsing. The viewer owns control visibility and
+ * the navigation bar until dismissal. Each attachment starts with a fitted transform.
  *
  * @param file Image or video to display.
  * @param onClose Requests dismissal through the host's transition.
@@ -59,9 +58,8 @@ import com.sharkord.android.ui.theme.SharkordTheme
  * @param modifier Applied to the viewer root, including any transition drawing.
  * @param isActive Whether the viewer may control Android navigation bar visibility.
  * @param coveredLeft Width in pixels hidden by the panel inside the viewer's left edge.
+ * @param messageId Identifies the post when the same file appears in multiple messages.
  * @param onAspectRatioChanged Reports displayed media width divided by height for transitions.
- * @param onVideoPanelSwipe Receives signed horizontal travel in pixels when a slow video
- *     swipe ends outside seek handling. Rightward travel is positive.
  * @param onBrowse Requests the next attachment for true or the previous one for false.
  *     The host resolves the destination among loaded messages.
  */
@@ -74,15 +72,17 @@ fun MediaLightboxViewer(
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
     coveredLeft: Int = 0,
+    messageId: Int? = null,
     onAspectRatioChanged: (Float) -> Unit = {},
-    onVideoPanelSwipe: (Float) -> Unit = {},
     onBrowse: (next: Boolean) -> Unit = {}
 ) {
-    var controlsVisible by remember(file.id) { mutableStateOf(true) }
-    val transform = remember(file.id) { MediaTransformState(onAspectRatioChanged) }
+    // Keep control visibility for the whole viewer session so flicking to another
+    // attachment preserves fullscreen browsing. Reset zoom and pan for each attachment,
+    // even when two posts share the same file.
+    val controlsVisible = remember { mutableStateOf(true) }
+    val transform = remember(messageId, file.id) { MediaTransformState(onAspectRatioChanged) }
     SideEffect {
         transform.setCoveredLeft(coveredLeft)
-        transform.onPanelSwipe = onVideoPanelSwipe
         transform.onFlick = { action ->
             when (action) {
                 MediaFlick.Close -> onClose()
@@ -92,7 +92,7 @@ fun MediaLightboxViewer(
         }
     }
     // The chat stays composed underneath the channel list.
-    if (isActive) ViewerNavigationBar(controlsVisible)
+    if (isActive) ViewerNavigationBar(controlsVisible.value)
     val mediaUrl = SharkordClient.getFileUrl(file).orEmpty()
     Box(
         modifier = modifier
@@ -105,7 +105,9 @@ fun MediaLightboxViewer(
 
             Box(
                 modifier = with(transform) {
-                    Modifier.fillMaxSize().gestures(video = false) { controlsVisible = !controlsVisible }
+                    Modifier.fillMaxSize().gestures {
+                        controlsVisible.value = !controlsVisible.value
+                    }
                 },
                 contentAlignment = Alignment.Center
             ) {
@@ -143,21 +145,23 @@ fun MediaLightboxViewer(
                 }
             }
         } else if (file.isVideo) {
-            CustomVideoPlayer(
-                videoUrl = mediaUrl,
-                autoPlay = true,
-                transform = transform,
-                onControlsVisibilityChanged = { controlsVisible = it },
-                onFullscreenClick = onClose,
-                modifier = Modifier.fillMaxSize()
-            )
+            key(messageId, file.id) {
+                CustomVideoPlayer(
+                    videoUrl = mediaUrl,
+                    autoPlay = true,
+                    transform = transform,
+                    viewerControls = controlsVisible,
+                    onFullscreenClick = onClose,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(text = stringResource(id = R.string.chat_unsupportedMediaType), color = SharkordTheme.colors.foregroundText, fontSize = 16.sp)
             }
         }
 
-        if (controlsVisible) {
+        if (controlsVisible.value) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
