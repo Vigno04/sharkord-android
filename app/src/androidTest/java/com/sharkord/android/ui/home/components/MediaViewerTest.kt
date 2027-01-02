@@ -3,6 +3,7 @@ package com.sharkord.android.ui.home.components
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
@@ -12,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
@@ -20,7 +22,11 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.core.graphics.createBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.sharkord.android.R
 import com.sharkord.android.data.model.FileInfo
 import com.sharkord.android.data.model.Message
 import com.sharkord.android.data.network.SharkordClient
@@ -111,6 +117,209 @@ class MediaViewerTest {
         rule.runOnIdle { active.value = true }
         waitForNavigation(false)
         close.assertDoesNotExist()
+    }
+
+    @Test
+    fun panelSwipesIgnoreViewerHeaderAndResumeAfterDismissal() {
+        val channel = -96
+        val post = Message(1, "Post", channel, 1, 0L, files = listOf(image))
+        MessagesCacheManager.updateChannelCache(channel, ChannelCacheEntry(listOf(post), null, true))
+        var panelDrags = 0
+        rule.setContent {
+            SharkordTheme {
+                ChatPanel(
+                    channelId = channel, channelName = "Test", users = emptyList(),
+                    roles = emptyList(), customEmojis = emptyList(), onBackClick = {},
+                    panelSwipeModifier = Modifier.pointerInput(Unit) {
+                        detectHorizontalDragGestures(onDragStart = { panelDrags++ }) { change, _ ->
+                            change.consume()
+                        }
+                    }
+                )
+            }
+        }
+        waitForImage(image.displayName)
+        rule.onNodeWithContentDescription(image.displayName).performTouchInput { click() }
+        // The close button sits outside the media's pan and flick detector.
+        val start = close.fetchSemanticsNode().boundsInRoot.center
+        rule.onRoot().performTouchInput { swipe(start, start + Offset(130.dp.toPx(), 0f), 420) }
+        close.assertIsDisplayed()
+        rule.runOnIdle { assertEquals(0, panelDrags) }
+
+        close.performTouchInput { click() }
+        close.assertDoesNotExist()
+        rule.onRoot().performTouchInput { swipeRight(durationMillis = 420) }
+        rule.runOnIdle { assertEquals(1, panelDrags) }
+    }
+
+    @Test
+    fun hiddenControlsSurviveBrowsingUntilTheViewerCloses() {
+        val channel = -95
+        val previous = image.copy(id = "previous", originalName = "previous.png")
+        val video = FileInfo("clip", "clip.mp4", "clip.mp4")
+        val messages = (1..30).map { id ->
+            val files = when (id) {
+                1 -> listOf(video, previous)
+                30 -> listOf(image)
+                else -> emptyList()
+            }
+            Message(id, "Post $id", channel, 1, 0L, files = files)
+        }
+        MessagesCacheManager.updateChannelCache(channel, ChannelCacheEntry(messages, null, true))
+        rule.runOnUiThread { rule.activity.enableEdgeToEdge() }
+        rule.setContent {
+            SharkordTheme {
+                ChatPanel(
+                    channelId = channel, channelName = "Test", users = emptyList(),
+                    roles = emptyList(), customEmojis = emptyList(), onBackClick = {}
+                )
+            }
+        }
+        waitForImage(image.displayName)
+        val thumbnail = rule.onNodeWithContentDescription(image.displayName)
+        val screen = rule.onRoot()
+        thumbnail.performTouchInput { click() }
+        close.assertExists()
+        screen.performTouchInput { click() }
+        waitForNavigation(false)
+
+        // The earlier post is offscreen, so only the viewer can show this image.
+        screen.performTouchInput { swipeRight(durationMillis = 100) }
+        waitForImage(previous.displayName)
+        close.assertDoesNotExist()
+        waitForNavigation(false)
+
+        // Video loading and retry feedback must leave the viewer controls hidden.
+        screen.performTouchInput { swipeRight(durationMillis = 100) }
+        rule.onNodeWithContentDescription(previous.displayName).assertDoesNotExist()
+        close.assertDoesNotExist()
+        waitForNavigation(false)
+        screen.performTouchInput { swipeLeft(durationMillis = 100) }
+        waitForImage(previous.displayName)
+        close.assertDoesNotExist()
+        waitForNavigation(false)
+
+        screen.performTouchInput { swipeLeft(durationMillis = 100) }
+        rule.onAllNodesWithContentDescription(image.displayName).assertCountEquals(2)
+        close.assertDoesNotExist()
+        waitForNavigation(false)
+
+        screen.performTouchInput { swipe(center, topCenter, 100) }
+        waitForNavigation(true)
+        thumbnail.performTouchInput { click() }
+        rule.onNodeWithText(image.displayName).assertExists()
+        close.assertExists()
+    }
+
+    /**
+     * Flicks from a fullscreen photo to a player with no network or decoder activity.
+     *
+     * @param autoPlay Whether to request playback when acquiring the player.
+     * @param waitForSurface Hold autoplay until the test supplies a video aspect ratio.
+     */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun flickToSharedVideo(autoPlay: Boolean, waitForSurface: Boolean = false) {
+        val video = FileInfo("clip", "clip.mp4", "clip.mp4")
+        val current = mutableStateOf(image)
+        rule.runOnUiThread { rule.activity.enableEdgeToEdge() }
+        rule.setContent {
+            SharkordTheme {
+                MediaLightboxViewer(
+                    file = current.value,
+                    onClose = {},
+                    onDownload = {},
+                    onShare = {},
+                    onBrowse = { current.value = video }
+                )
+            }
+        }
+        waitForImage(image.displayName)
+        rule.onRoot().performTouchInput { click() }
+        waitForNavigation(false)
+
+        val url = requireNotNull(SharkordClient.getFileUrl(video))
+        val player = rule.runOnUiThread {
+            SharedExoPlayerManager.getPlayer(rule.activity, url, autoPlay, waitForSurface).apply { stop() }
+        }
+        try {
+            rule.onRoot().performTouchInput { swipeLeft(durationMillis = 100) }
+            rule.onNodeWithContentDescription(image.displayName).assertDoesNotExist()
+            rule.runOnIdle { assertEquals(autoPlay && !waitForSurface, player.playWhenReady) }
+        } finally {
+            rule.runOnUiThread { SharedExoPlayerManager.releasePlayer(url, player) }
+        }
+    }
+
+    /**
+     * Supplies the ratio as PlayerView would on receipt of the decoded video size.
+     *
+     * @param expectAutoPlay Expected playWhenReady after the surface becomes visible.
+     */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun fitVideoSurface(expectAutoPlay: Boolean) {
+        val view = rule.runOnIdle {
+            val view = rule.activity.findViewById<PlayerView>(R.id.player_view)
+            assertEquals(0f, view.videoSurfaceView!!.alpha)
+            view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+                .setAspectRatio(16f / 9)
+            view
+        }
+        rule.waitUntil(5000) { rule.runOnUiThread { view.videoSurfaceView!!.alpha == 1f } }
+        rule.runOnIdle {
+            val surface = view.videoSurfaceView!!
+            assertEquals(16f / 9, surface.width.toFloat() / surface.height, 0.02f)
+            assertEquals(expectAutoPlay, view.player!!.playWhenReady)
+        }
+    }
+
+    @Test
+    fun autoplayWaitsForFittedVideoWithoutRevealingControls() {
+        flickToSharedVideo(autoPlay = true, waitForSurface = true)
+        close.assertDoesNotExist()
+        waitForNavigation(false)
+        fitVideoSurface(expectAutoPlay = true)
+        close.assertDoesNotExist()
+        waitForNavigation(false)
+    }
+
+    @Test
+    fun backgroundPauseCancelsAutoplayBeforeTheVideoFits() {
+        flickToSharedVideo(autoPlay = true, waitForSurface = true)
+        close.assertDoesNotExist()
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        close.assertExists()
+        fitVideoSurface(expectAutoPlay = false)
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        waitForNavigation(true)
+    }
+
+    @Test
+    fun flickToPausedVideoRevealsControlsAndKeepsThemVisibleOnTap() {
+        flickToSharedVideo(autoPlay = false)
+        close.assertExists()
+        fitVideoSurface(expectAutoPlay = false)
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        waitForNavigation(true)
+        rule.onRoot().performTouchInput { click(Offset(width * 0.2f, centerY)) }
+        // Let both the double-tap window and the playback auto-hide delay elapse.
+        rule.mainClock.advanceTimeBy(3_000)
+        close.assertExists()
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        waitForNavigation(true)
+    }
+
+    @Test
+    fun backgroundPauseRevealsControlsOnPreviouslyHiddenVideo() {
+        flickToSharedVideo(autoPlay = true)
+        close.assertDoesNotExist()
+        rule.onNodeWithContentDescription("Play").assertDoesNotExist()
+        waitForNavigation(false)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        close.assertExists()
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        waitForNavigation(true)
     }
 
     @Test

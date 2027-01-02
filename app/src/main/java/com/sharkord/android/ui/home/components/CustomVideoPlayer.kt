@@ -1,6 +1,5 @@
 package com.sharkord.android.ui.home.components
 
-import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.get
 import androidx.core.net.toUri
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
@@ -67,6 +67,9 @@ import kotlinx.coroutines.delay
 object SharedExoPlayerManager {
     private val players = mutableMapOf<String, ExoPlayer>()
     private val refCounts = mutableMapOf<String, Int>()
+    // RetainViewerPlayer may acquire the player before the viewer attaches its surface.
+    // Keep the request with that exact player so a retry cannot inherit it.
+    private val pendingAutoPlay = mutableStateSetOf<ExoPlayer>()
 
     /**
      * Acquires one reference to the player for [url]. Pair each acquisition with
@@ -74,10 +77,17 @@ object SharedExoPlayerManager {
      *
      * @param context Context used to create the media source and player.
      * @param url Media URL shared by the inline player and viewer.
-     * @param autoPlay Sets playWhenReady only when creating a player. Attaching another
+     * @param autoPlay Requests playback only when creating a player. Attaching another
      *     surface preserves the current playback position and pause state.
+     * @param waitForSurface Defer a new viewer's autoplay until PlayerView fits the video.
+     *     Inline playback requested from the chat starts as soon as the player is ready.
      */
-    fun getPlayer(context: android.content.Context, url: String, autoPlay: Boolean = false): ExoPlayer {
+    fun getPlayer(
+        context: android.content.Context,
+        url: String,
+        autoPlay: Boolean = false,
+        waitForSurface: Boolean = false
+    ): ExoPlayer {
         refCounts[url] = (refCounts[url] ?: 0) + 1
         return players.getOrPut(url) {
             val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -93,15 +103,53 @@ object SharedExoPlayerManager {
                         .build()
                     setAudioAttributes(audioAttributes, true)
                     setMediaItem(MediaItem.fromUri(url.toUri()))
-                    // An inline view attaching during dismissal must preserve the viewer's pause.
-                    playWhenReady = autoPlay
+                    if (autoPlay && waitForSurface) pendingAutoPlay.add(this)
+                    playWhenReady = autoPlay && !waitForSurface
                     prepare()
                 }
         }
     }
 
+    /**
+     * Lets the viewer distinguish startup from a pause. Both can have `playWhenReady`
+     * set to false, but pending autoplay should preserve the current control visibility.
+     *
+     * @param player The shared player instance attached to the viewer or inline video.
+     * @return True if [getPlayer] deferred autoplay and the request is still pending.
+     */
+    internal fun isAutoPlayPending(player: ExoPlayer) = player in pendingAutoPlay
+
+    /**
+     * Starts deferred playback once the video fits the viewer or an audio-only file is ready.
+     * Calling `play()` before clearing the request keeps the viewer controls hidden during
+     * fullscreen browsing. Later layout callbacks leave a paused or playing video alone.
+     *
+     * @param player The instance that became ready. Only its own pending request can start it.
+     */
+    internal fun startPendingAutoPlay(player: ExoPlayer) {
+        if (player !in pendingAutoPlay) return
+        // Clear the request after play() so observers never see a transient pause.
+        player.play()
+        pendingAutoPlay.remove(player)
+    }
+
+    /**
+     * Discards deferred autoplay when the viewer leaves the video, the activity pauses,
+     * playback fails or the player is evicted. This prevents a late layout callback from
+     * starting the video and leaves any playback already in progress unchanged.
+     *
+     * @param player The instance that owns the request. A replacement for the same URL
+     *     keeps its own request.
+     */
+    internal fun cancelPendingAutoPlay(player: ExoPlayer) {
+        pendingAutoPlay.remove(player)
+    }
+
     fun evictPlayer(url: String) {
-        players.remove(url)?.release()
+        players.remove(url)?.let {
+            cancelPendingAutoPlay(it)
+            it.release()
+        }
         refCounts.remove(url)
     }
 
@@ -111,8 +159,7 @@ object SharedExoPlayerManager {
         }
         val count = (refCounts[url] ?: 0) - 1
         if (count <= 0) {
-            players.remove(url)?.release()
-            refCounts.remove(url)
+            evictPlayer(url)
         } else {
             refCounts[url] = count
         }
@@ -131,16 +178,53 @@ object SharedExoPlayerManager {
 @Composable
 internal fun RetainViewerPlayer(videoUrl: String) {
     val context = LocalContext.current
-    val player = remember(videoUrl) { SharedExoPlayerManager.getPlayer(context, videoUrl, autoPlay = true) }
+    val player = remember(videoUrl) {
+        SharedExoPlayerManager.getPlayer(context, videoUrl, autoPlay = true, waitForSurface = true)
+    }
     DisposableEffect(player) {
         onDispose { SharedExoPlayerManager.releasePlayer(videoUrl, player) }
     }
     PauseOnBackground(player)
 }
 
+/**
+ * Cancels pending autoplay and pauses active playback on [Lifecycle.Event.ON_PAUSE].
+ * Cancelling the request also lets the viewer reveal its controls if the activity
+ * pauses before the video fits. Returning to the app leaves playback paused.
+ *
+ * @param exoPlayer The shared player to pause, even while it has no attached surface.
+ */
+@OptIn(UnstableApi::class)
 @Composable
 private fun PauseOnBackground(exoPlayer: ExoPlayer) {
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { exoPlayer.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        // pause() alone produces no event when playWhenReady is already false.
+        SharedExoPlayerManager.cancelPendingAutoPlay(exoPlayer)
+        exoPlayer.pause()
+    }
+}
+
+/**
+ * A paused decoder can render a frame while the TextureView still fills the viewer.
+ * Keep it attached but transparent until Media3 measures the content with the video's
+ * rotation and pixel aspect applied. The callback reports a mismatch against the
+ * original bounds, so read the fitted dimensions from the surface after layout.
+ *
+ * @param player The player being attached. Only a pending autoplay may start here.
+ * @param transform Tracks the fitted surface as the viewer changes size.
+ */
+@OptIn(UnstableApi::class)
+private fun PlayerView.fitViewerVideo(player: ExoPlayer, transform: MediaTransformState) {
+    val surface = requireNotNull(videoSurfaceView)
+    surface.alpha = 0f
+    setAspectRatioListener { _, _, _ ->
+        surface.doOnLayout {
+            if (this.player !== player || it.width <= 0 || it.height <= 0) return@doOnLayout
+            transform.setAspectRatio(it.width.toFloat() / it.height)
+            it.alpha = 1f
+            SharedExoPlayerManager.startPendingAutoPlay(player)
+        }
+    }
 }
 
 /**
@@ -154,8 +238,9 @@ private fun PauseOnBackground(exoPlayer: ExoPlayer) {
  *     surface. The inline instance detaches its surface and retains its player reference.
  * @param transform Viewer gesture state. Only the video surface scales and pans.
  *     Pass null for inline playback.
- * @param onControlsVisibilityChanged Reports initial visibility and subsequent changes,
- *     including automatic hiding, so the viewer can synchronize its header and navigation.
+ * @param viewerControls Control visibility shared across attachments in the open viewer.
+ *     Taps and auto-hide update it directly. A paused player reveals the controls,
+ *     including when the viewer attaches to it. Inline players keep their own visibility.
  * @param onFullscreenClick Handles the fullscreen button, omitted when this callback is null.
  * @param onReturnToThumbnail Requests a return to the thumbnail after a minute of inactivity
  *     while playback is stopped and no error is shown.
@@ -168,27 +253,32 @@ internal fun CustomVideoPlayer(
     autoPlay: Boolean = false,
     isOverlayActive: Boolean = false,
     transform: MediaTransformState? = null,
-    onControlsVisibilityChanged: ((Boolean) -> Unit)? = null,
+    viewerControls: MutableState<Boolean>? = null,
     onFullscreenClick: (() -> Unit)? = null,
     onReturnToThumbnail: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var retryCount by remember(videoUrl) { mutableIntStateOf(0) }
     val exoPlayer = remember(videoUrl, retryCount) {
-        SharedExoPlayerManager.getPlayer(context, videoUrl, autoPlay)
+        SharedExoPlayerManager.getPlayer(
+            context, videoUrl, autoPlay, waitForSurface = transform != null || isOverlayActive
+        )
     }
+    val pendingAutoPlay = SharedExoPlayerManager.isAutoPlayPending(exoPlayer)
+    var playWhenReady by remember(exoPlayer) { mutableStateOf(exoPlayer.playWhenReady) }
     var isPlaying by remember(exoPlayer) { mutableStateOf(exoPlayer.isPlaying) }
     var repeatOne by remember(exoPlayer) { mutableStateOf(exoPlayer.repeatMode == Player.REPEAT_MODE_ONE) }
-    var isPrepared by remember(videoUrl) { mutableStateOf(false) }
+    var isPrepared by remember(exoPlayer) { mutableStateOf(exoPlayer.playbackState == Player.STATE_READY) }
     var isBuffering by remember(videoUrl) { mutableStateOf(true) }
-    var hasError by remember(videoUrl) { mutableStateOf(false) }
+    var hasError by remember(exoPlayer) { mutableStateOf(exoPlayer.playerError != null) }
     var duration by remember(videoUrl) { mutableLongStateOf(0L) }
     var currentPosition by remember(videoUrl) { mutableLongStateOf(0L) }
     var bufferedPosition by remember(videoUrl) { mutableLongStateOf(0L) }
     var isSeeking by remember(videoUrl) { mutableStateOf(false) }
     var seekFraction by remember(videoUrl) { mutableFloatStateOf(0f) }
-    var showControls by remember(videoUrl) { mutableStateOf(true) }
-    var playerViewRef by remember(videoUrl) { mutableStateOf<PlayerView?>(null) }
+    val controlsState = viewerControls ?: remember(videoUrl) { mutableStateOf(true) }
+    var showControls by controlsState
+    var playerViewRef by remember(exoPlayer) { mutableStateOf<PlayerView?>(null) }
     var ambientTopColor by remember(videoUrl) { mutableStateOf(Color(0xFF141418)) }
     var ambientCenterColor by remember(videoUrl) { mutableStateOf(Color(0xFF0E0E12)) }
     var ambientBottomColor by remember(videoUrl) { mutableStateOf(Color(0xFF141418)) }
@@ -226,8 +316,18 @@ internal fun CustomVideoPlayer(
         }
     }
 
+    // Observe both flags, including initial attachment and cancellation during preparation.
+    // An error has its own retry UI and should preserve fullscreen browsing.
+    LaunchedEffect(exoPlayer, pendingAutoPlay, playWhenReady, hasError) {
+        if (!pendingAutoPlay && !playWhenReady && !hasError) showControls = true
+    }
+
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
+                playWhenReady = ready
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
                     Player.STATE_BUFFERING -> isBuffering = true
@@ -241,7 +341,6 @@ internal fun CustomVideoPlayer(
                     Player.STATE_ENDED -> {
                         isBuffering = false
                         isPlaying = false
-                        showControls = true
                         currentPosition = 0L
                         exoPlayer.seekTo(0L)
                         exoPlayer.playWhenReady = false
@@ -264,11 +363,13 @@ internal fun CustomVideoPlayer(
                 isBuffering = false
                 isPlaying = false
                 hasError = true
-                showControls = true
+                SharedExoPlayerManager.cancelPendingAutoPlay(exoPlayer)
+                if (viewerControls == null) showControls = true
             }
         }
         exoPlayer.addListener(listener)
         // Initialize state
+        playWhenReady = exoPlayer.playWhenReady
         repeatOne = exoPlayer.repeatMode == Player.REPEAT_MODE_ONE
         isPlaying = exoPlayer.isPlaying
         isPrepared = exoPlayer.playbackState == Player.STATE_READY
@@ -280,16 +381,18 @@ internal fun CustomVideoPlayer(
 
         onDispose {
             exoPlayer.removeListener(listener)
+            // A late layout must not start a video after the user has flicked away.
+            if (transform != null) SharedExoPlayerManager.cancelPendingAutoPlay(exoPlayer)
             SharedExoPlayerManager.releasePlayer(videoUrl, exoPlayer)
         }
     }
 
     PauseOnBackground(exoPlayer)
 
-    LaunchedEffect(isPlaying, showControls, isSeeking) {
+    LaunchedEffect(exoPlayer, isPlaying, showControls, isSeeking) {
         if (isPlaying && showControls && !isSeeking) {
             delay(2800)
-            showControls = false
+            if (exoPlayer.isPlaying) showControls = false
         }
     }
 
@@ -311,7 +414,6 @@ internal fun CustomVideoPlayer(
     val playPauseToggle: () -> Unit = {
         if (isPlaying) {
             exoPlayer.pause()
-            showControls = true
         } else {
             exoPlayer.play()
         }
@@ -327,27 +429,25 @@ internal fun CustomVideoPlayer(
         (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    // Use the actual fitted surface, including rotation and pixel aspect corrections.
-    val surface = playerViewRef?.videoSurfaceView
-    DisposableEffect(surface, transform, isPrepared) {
-        // Before preparation the surface can still be the size of the entire viewer.
-        if (!isPrepared || surface == null || transform == null) return@DisposableEffect onDispose {}
-        fun update() {
-            if (surface.height > 0) transform.setAspectRatio(surface.width.toFloat() / surface.height)
+    // An audio-only attachment has no video layout callback to start playback.
+    LaunchedEffect(exoPlayer, isPrepared, pendingAutoPlay) {
+        if (transform != null && isPrepared && pendingAutoPlay &&
+            !exoPlayer.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+        ) {
+            SharedExoPlayerManager.startPendingAutoPlay(exoPlayer)
         }
-        val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
-        surface.addOnLayoutChangeListener(listener)
-        update()
-        onDispose { surface.removeOnLayoutChangeListener(listener) }
     }
 
-    val onTap = { showControls = !showControls }
+    val onTap = {
+        // A tap may reveal the viewer controls at any time, but only hide them during playback.
+        showControls = if (viewerControls != null && !isPlaying) true else !showControls
+    }
     val container = modifier.background(Color(0xFF0D0D10))
     Box(
         modifier = if (transform == null) {
             container.clickable(onClick = onTap)
         } else {
-            with(transform) { container.gestures(video = true, onTap = onTap) }
+            with(transform) { container.gestures(onTap = onTap) }
         },
         contentAlignment = Alignment.Center
     ) {
@@ -370,31 +470,38 @@ internal fun CustomVideoPlayer(
             )
         }
 
-        AndroidView(
-            factory = { ctx ->
-                // AndroidView's factory provides no parent. Compose sizes the PlayerView with fillMaxSize().
-                @Suppress("InflateParams")
-                val view = android.view.LayoutInflater.from(ctx)
-                    .inflate(com.sharkord.android.R.layout.view_custom_player, null, false) as PlayerView
-                view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                view.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                view.player = if (isOverlayActive) null else exoPlayer
-                playerViewRef = view
-                view
-            },
-            update = { view ->
-                playerViewRef = view
-                val targetPlayer = if (isOverlayActive) null else exoPlayer
-                if (view.player != targetPlayer) {
-                    view.player = targetPlayer
-                }
-            },
-            modifier = Modifier.fillMaxSize().then(transform?.mediaLayer ?: Modifier)
-        )
+        // Retry needs a fresh measurement even if the replacement has the same aspect ratio.
+        key(exoPlayer) {
+            AndroidView(
+                factory = { ctx ->
+                    // AndroidView's factory provides no parent. Compose sizes the PlayerView with fillMaxSize().
+                    @Suppress("InflateParams")
+                    val view = android.view.LayoutInflater.from(ctx)
+                        .inflate(R.layout.view_custom_player, null, false) as PlayerView
+                    view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    view.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    if (transform != null) view.fitViewerVideo(exoPlayer, transform)
+                    playerViewRef = view
+                    view
+                },
+                onRelease = { view ->
+                    view.setAspectRatioListener(null)
+                    view.player = null
+                },
+                update = { view ->
+                    view.player = if (isOverlayActive) null else exoPlayer
+                },
+                modifier = Modifier.fillMaxSize().then(transform?.mediaLayer ?: Modifier)
+            )
+        }
 
-        val controlsVisible = showControls || !isPlaying || isBuffering || hasError || isSeeking
-        LaunchedEffect(videoUrl, controlsVisible) {
-            onControlsVisibilityChanged?.invoke(controlsVisible)
+        // A newly selected video starts out buffering. Keep loading and retry feedback
+        // available without revealing the timeline or resetting the viewer's hidden controls.
+        val controlsVisible = showControls || isSeeking || hasError ||
+            (viewerControls == null && (!isPlaying || isBuffering))
+        val loading = (pendingAutoPlay || isBuffering) && !isPlaying
+        if (!controlsVisible && loading) {
+            CircularProgressIndicator(color = accentColor)
         }
         AnimatedVisibility(
             visible = controlsVisible,
@@ -449,7 +556,7 @@ internal fun CustomVideoPlayer(
                             )
                         }
                     }
-                    isBuffering && !isPlaying -> {
+                    loading -> {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.Center)

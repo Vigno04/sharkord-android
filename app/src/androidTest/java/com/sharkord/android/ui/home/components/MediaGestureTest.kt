@@ -36,7 +36,7 @@ class MediaGestureTest {
         var taps = 0
         var buttonTaps = 0
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures(video = true) { taps++ } }) {
+            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures { taps++ } }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().height(48.dp).clickable { buttonTaps++ })
             }
         }
@@ -67,7 +67,7 @@ class MediaGestureTest {
     fun slidingPanelPreservesFitAndVideoZoomEvenWhenOnlyOnePixelIsVisible() {
         val state = MediaTransformState()
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures(video = true) })
+            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures() })
         }
         val video = rule.onNodeWithTag("video")
         val width = video.fetchSemanticsNode().size.width
@@ -100,7 +100,7 @@ class MediaGestureTest {
         rule.setContent {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 SideEffect { state.setCoveredLeft(constraints.maxWidth) }
-                Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures(video = false) })
+                Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures() })
             }
         }
         val image = rule.onNodeWithTag("image")
@@ -126,7 +126,7 @@ class MediaGestureTest {
     fun imageAcceptsSingleFingerPanOnlyWhileZoomed() {
         val state = MediaTransformState()
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures(video = false) }) {
+            Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures() }) {
                 Box(Modifier.fillMaxSize().then(state.mediaLayer))
             }
         }
@@ -150,6 +150,67 @@ class MediaGestureTest {
     }
 
     @Test
+    fun zoomedVideoPansUntilTheEdgeAndNeedsANewGestureToFlick() {
+        val state = MediaTransformState()
+        val flicks = mutableListOf<MediaFlick>()
+        state.onFlick = { flicks.add(it) }
+        rule.setContent {
+            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures() })
+        }
+        val video = rule.onNodeWithTag("video")
+        val size = video.fetchSemanticsNode().size
+        // The video still fits vertically at 2×, even on a landscape device.
+        rule.runOnIdle { state.setAspectRatio(3f * size.width / size.height) }
+        video.performTouchInput {
+            down(0, center - Offset(40f, 0f))
+            down(1, center + Offset(40f, 0f))
+            updatePointerTo(0, center - Offset(80f, 0f))
+            updatePointerTo(1, center + Offset(80f, 0f))
+            move()
+            up(1)
+        }
+        // Lifting a finger must not move the video. The next move pans from the new anchor.
+        rule.runOnIdle { assertEquals(MediaTransform(2f), state.transform) }
+        video.performTouchInput { moveTo(0, center + Offset(0f, 60f)) }
+        rule.runOnIdle { assertEquals(MediaTransform(2f, 80f, 0f), state.transform) }
+        video.performTouchInput {
+            moveTo(0, center - Offset(80f, 0f))
+            up(0)
+        }
+        rule.runOnIdle {
+            assertEquals(MediaTransform(2f), state.transform)
+            assertTrue(flicks.isEmpty())
+        }
+
+        // A new slow drag pans immediately.
+        video.performTouchInput {
+            down(center)
+            moveTo(center + Offset(64.dp.toPx(), 0f), 400)
+        }
+        rule.runOnIdle { assertTrue(state.transform.translationX > 0f) }
+        video.performTouchInput {
+            up()
+            swipeLeft(durationMillis = 100)
+        }
+        val edge = rule.runOnIdle {
+            assertTrue(flicks.isEmpty())
+            assertEquals(-size.width / 2f, state.transform.translationX, 0.01f)
+            state.transform
+        }
+
+        // At the edge a slow outward drag does nothing. A fresh flick can browse or close.
+        video.performTouchInput {
+            swipeLeft(durationMillis = 100)
+            swipe(center, center - Offset(64.dp.toPx(), 0f), 400)
+            swipe(center, topCenter, 100)
+        }
+        rule.runOnIdle {
+            assertEquals(edge, state.transform)
+            assertEquals(listOf(MediaFlick.Next, MediaFlick.Close), flicks)
+        }
+    }
+
+    @Test
     fun pinchCancelsTapAndKeepsSingleFingerControlsAvailableWhileZoomed() {
         val zoom = MediaTransformState()
         val playbackPosition = mutableIntStateOf(0)
@@ -158,13 +219,18 @@ class MediaGestureTest {
         var cancellations = 0
         rule.setContent {
             val position = playbackPosition.intValue
-            Box(with(zoom) { Modifier.fillMaxSize().testTag("player").gestures(video = true) }) {
-                Box(Modifier.fillMaxSize().testTag("controls-$position").clickable { taps++ }.pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = { seeks++ },
-                        onDragCancel = { cancellations++ }
-                    ) { _, _ -> }
-                })
+            Box(with(zoom) { Modifier.fillMaxSize().testTag("player").gestures() }) {
+                Box(
+                    Modifier.fillMaxSize().testTag("controls-$position")
+                        .then(zoom.seekBar)
+                        .clickable { taps++ }
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = { seeks++ },
+                                onDragCancel = { cancellations++ }
+                            ) { _, _ -> }
+                        }
+                )
             }
         }
 
@@ -190,11 +256,14 @@ class MediaGestureTest {
         player.performTouchInput {
             down(0, centerLeft + Offset(width * 0.2f, 0f))
             moveTo(0, center)
-            down(1, centerLeft + Offset(width * 0.8f, 0f))
+            down(1, center + Offset(80f, 0f))
             up(0)
+            // The remaining finger pans even when the gesture began as a seek.
+            moveTo(1, center)
             up(1)
         }
         rule.runOnIdle {
+            assertEquals(-80f, zoom.transform.translationX, 0.01f)
             assertEquals(1, cancellations)
             assertEquals(0, seeks)
         }
@@ -208,18 +277,16 @@ class MediaGestureTest {
     }
 
     @Test
-    fun videoFlicksNeverMoveThePanelEvenAfterASlowStart() {
+    fun videoConsumesSlowSwipesAndRecognizesFlicksAfterASlowStart() {
         val state = MediaTransformState()
         val flicks = mutableListOf<MediaFlick>()
-        val panelSwipes = mutableListOf<Float>()
         var parentDrags = 0
         state.onFlick = { flicks.add(it) }
-        state.onPanelSwipe = { panelSwipes.add(it) }
         rule.setContent {
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
                 detectHorizontalDragGestures { _, _ -> parentDrags++ }
             }) {
-                Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures(video = true) })
+                Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures() })
             }
         }
         val video = rule.onNodeWithTag("video")
@@ -232,61 +299,50 @@ class MediaGestureTest {
                 up()
             }
         }
+        video.performTouchInput {
+            swipe(center, center + Offset(80.dp.toPx(), 0f), 400)
+            swipe(center, center - Offset(80.dp.toPx(), 0f), 400)
+        }
         rule.runOnIdle {
             assertEquals(listOf(MediaFlick.Next, MediaFlick.Previous), flicks)
-            assertTrue(panelSwipes.isEmpty())
-            assertEquals(0, parentDrags)
-        }
-        video.performTouchInput {
-            down(center)
-            moveTo(center + Offset(80.dp.toPx(), 0f), 400)
-        }
-        rule.runOnIdle { assertTrue(panelSwipes.isEmpty()) }
-        video.performTouchInput { up() }
-        rule.runOnIdle {
-            assertTrue(panelSwipes.single() > 0f)
-            assertEquals(2, flicks.size)
             assertEquals(0, parentDrags)
         }
     }
 
     @Test
-    fun onlyHorizontalVideoSwipesUseTheHigherFlickThreshold() {
+    fun flicksUseTheSameDistanceAndSpeedInBothAxes() {
         val state = MediaTransformState()
         val actions = mutableListOf<MediaFlick>()
-        val panel = mutableListOf<Float>()
         state.onFlick = { actions.add(it) }
-        state.onPanelSwipe = { panel.add(it) }
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures(video = true) })
+            Box(with(state) { Modifier.fillMaxSize().testTag("media").gestures() })
         }
-        rule.onNodeWithTag("video").performTouchInput {
-            // Cover 70 dp in 100 ms in each direction, then go faster horizontally.
+        rule.onNodeWithTag("media").performTouchInput {
+            // Below 48 dp, or below 600 dp/s.
+            swipe(center, center + Offset(40.dp.toPx(), 0f), 50)
+            swipe(center, center + Offset(55.dp.toPx(), 0f), 100)
+            swipe(center, center - Offset(55.dp.toPx(), 0f), 100)
+            swipe(center, center + Offset(0f, 55.dp.toPx()), 100)
+            // 700 dp/s used to fall below the horizontal video threshold.
             swipe(center, center + Offset(70.dp.toPx(), 0f), 100)
             swipe(center, center - Offset(70.dp.toPx(), 0f), 100)
             swipe(center, center - Offset(0f, 70.dp.toPx()), 100)
-            swipe(center, center - Offset(85.dp.toPx(), 0f), 100)
+            swipe(center, center + Offset(0f, 70.dp.toPx()), 100)
         }
         rule.runOnIdle {
-            assertEquals(2, panel.size)
-            assertTrue(panel[0] > 0f && panel[1] < 0f)
-            assertEquals(listOf(MediaFlick.Close, MediaFlick.Next), actions)
+            assertEquals(listOf(MediaFlick.Previous, MediaFlick.Next, MediaFlick.Close, MediaFlick.Close), actions)
         }
     }
 
     @Test
-    fun panelSwipeCancelsOnSecondFingerAndResumesOnlyOnNewGesture() {
+    fun videoKeepsDragsAwayFromTheChatEvenWithoutAFlickHandler() {
         val zoom = MediaTransformState()
         var swipes = 0
-        var cancellations = 0
         rule.setContent {
-            Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragEnd = { swipes++ },
-                    onDragCancel = { cancellations++ }
-                ) { _, _ -> }
+            Box(Modifier.fillMaxSize().testTag("chat").pointerInput(Unit) {
+                detectHorizontalDragGestures { _, _ -> swipes++ }
             }) {
-                Box(with(zoom) { Modifier.fillMaxSize().testTag("video").gestures(video = true) })
+                Box(with(zoom) { Modifier.fillMaxWidth().height(120.dp).testTag("video").gestures() })
             }
         }
         val video = rule.onNodeWithTag("video")
@@ -298,19 +354,19 @@ class MediaGestureTest {
             moveTo(0, centerRight)
             up(0)
         }
-        rule.runOnIdle {
-            assertEquals(1, cancellations)
-            assertEquals(0, swipes)
+        video.performTouchInput { swipe(center, centerRight, 600) }
+        rule.runOnIdle { assertEquals(0, swipes) }
+        rule.onNodeWithTag("chat").performTouchInput {
+            swipe(Offset(centerX, height * 0.8f), Offset(width * 0.9f, height * 0.8f), 600)
         }
-        video.performTouchInput { swipeLeft() }
-        rule.runOnIdle { assertEquals(1, swipes) }
+        rule.runOnIdle { assertTrue(swipes > 0) }
     }
 
     @Test
     fun pointerChangesRebaseWithoutMovingAndTheRemainingFingerCanPanAnImage() {
         val state = MediaTransformState()
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures(video = false) })
+            Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures() })
         }
         val image = rule.onNodeWithTag("image")
         image.performTouchInput {
@@ -331,12 +387,36 @@ class MediaGestureTest {
     }
 
     @Test
+    fun remainingFingerCannotFlickEvenWhenTheMediaStaysStill() {
+        val state = MediaTransformState()
+        val actions = mutableListOf<MediaFlick>()
+        state.onFlick = { actions.add(it) }
+        rule.setContent {
+            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures() })
+        }
+        val video = rule.onNodeWithTag("video")
+        video.performTouchInput {
+            down(0, center)
+            down(1, center + Offset(60f, 0f))
+            up(1)
+            moveTo(0, centerLeft, 40)
+            up(0)
+        }
+        rule.runOnIdle {
+            assertEquals(MediaTransform(), state.transform)
+            assertTrue(actions.isEmpty())
+        }
+        video.performTouchInput { swipeLeft(durationMillis = 100) }
+        rule.runOnIdle { assertEquals(listOf(MediaFlick.Next), actions) }
+    }
+
+    @Test
     fun flickRequiresStationaryContentThroughoutTheGesture() {
         val state = MediaTransformState()
         val actions = mutableListOf<MediaFlick>()
         state.onFlick = { actions.add(it) }
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures(video = false) })
+            Box(with(state) { Modifier.fillMaxSize().testTag("image").gestures() })
         }
         val image = rule.onNodeWithTag("image")
         image.performTouchInput { down(center) }
@@ -379,7 +459,7 @@ class MediaGestureTest {
         val actions = mutableListOf<MediaFlick>()
         state.onFlick = { actions.add(it) }
         rule.setContent {
-            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures(video = true) }) {
+            Box(with(state) { Modifier.fillMaxSize().testTag("video").gestures() }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().height(22.dp).then(state.seekBar))
             }
         }
@@ -389,5 +469,20 @@ class MediaGestureTest {
         rule.runOnIdle { assertTrue(actions.isEmpty()) }
         video.performTouchInput { swipe(Offset(centerX, height * 0.8f), topCenter, 100) }
         rule.runOnIdle { assertEquals(listOf(MediaFlick.Close), actions) }
+
+        video.performTouchInput {
+            down(0, center - Offset(40f, 0f))
+            down(1, center + Offset(40f, 0f))
+            updatePointerTo(0, center - Offset(80f, 0f))
+            updatePointerTo(1, center + Offset(80f, 0f))
+            move()
+            up(1)
+            up(0)
+            swipe(center, topLeft, 100)
+        }
+        rule.runOnIdle {
+            assertEquals(MediaTransform(2f), state.transform)
+            assertEquals(listOf(MediaFlick.Close), actions)
+        }
     }
 }
