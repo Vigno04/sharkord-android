@@ -71,7 +71,7 @@ fun CameraCaptureScreen(
         }
         return
     }
-    if (!cameras.hasCamera) {
+    if (!cameras.hasFrontOrBack) {
         LaunchedEffect(Unit) {
             Toast.makeText(context, com.sharkord.android.R.string.camera_unavailable, Toast.LENGTH_SHORT).show()
             onClose()
@@ -157,6 +157,7 @@ private fun CameraPreviewContent(
 
     DisposableEffect(lifecycleOwner, previewView, preferFront) {
         cameraFailed = false
+        canSwitch = false
         var disposed = false
         var boundProvider: ProcessCameraProvider? = null
         val future = ProcessCameraProvider.getInstance(context)
@@ -169,6 +170,8 @@ private fun CameraPreviewContent(
                     front = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA),
                     back = provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
                 )
+                // Binding all three use cases can fail on just one of the two cameras.
+                canSwitch = cameras.canSwitch
                 val facing = cameras.selectLens(preferFront)
                 if (facing == null) {
                     cameraFailed = true
@@ -178,7 +181,6 @@ private fun CameraPreviewContent(
                 boundCamera = provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, videoCapture)
                 boundProvider = provider
                 lensFacing = facing
-                canSwitch = cameras.canSwitch
             } catch (e: Exception) {
                 Log.e("CameraCaptureScreen", "Cannot start camera", e)
                 cameraFailed = true
@@ -222,12 +224,21 @@ private fun CameraPreviewContent(
                 }
         )
 
-        // Close button
+        val controlTint = if (boundCamera == null) Color.White else SharkordTheme.colors.foregroundText
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopStart).padding(top = 32.dp, start = 16.dp)
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = SharkordTheme.colors.foregroundText)
+            Icon(Icons.Default.Close, contentDescription = "Close", tint = controlTint)
+        }
+
+        if (canSwitch && activeRecording == null && !isRecording && !isCompressing) {
+            IconButton(
+                onClick = { preferFront = !preferFront },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 16.dp)
+            ) {
+                Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Flip Camera", tint = controlTint)
+            }
         }
 
         if (boundCamera == null) {
@@ -241,15 +252,6 @@ private fun CameraPreviewContent(
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
             return@Box
-        }
-
-        if (canSwitch && activeRecording == null && !isRecording && !isCompressing) {
-            IconButton(
-                onClick = { preferFront = !preferFront },
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 16.dp)
-            ) {
-                Icon(Icons.Default.FlipCameraAndroid, contentDescription = "Flip Camera", tint = SharkordTheme.colors.foregroundText)
-            }
         }
 
         // Recording Indicator

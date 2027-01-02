@@ -567,7 +567,7 @@ fun DevicesTabContent(viewModel: UserSettingsViewModel, cardColor: Color, foregr
     var availableBackFormats by remember { mutableStateOf<List<String>>(emptyList()) }
 
     LaunchedEffect(cameras) {
-        if (!cameras.hasCamera) return@LaunchedEffect
+        if (!cameras.hasFrontOrBack) return@LaunchedEffect
         try {
             val enumerator: CameraEnumerator = if (Camera2Enumerator.isSupported(context)) {
                 Camera2Enumerator(context)

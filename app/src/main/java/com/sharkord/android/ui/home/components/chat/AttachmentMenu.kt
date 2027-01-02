@@ -39,7 +39,7 @@ fun AttachmentMenu(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (rememberCameraAvailability()?.hasCamera == true) {
+        if (rememberCameraAvailability()?.hasFrontOrBack == true) {
             AttachmentMenuItem(
                 icon = Icons.Default.CameraAlt,
                 label = "Camera",

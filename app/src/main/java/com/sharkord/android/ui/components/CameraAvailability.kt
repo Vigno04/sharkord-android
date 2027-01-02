@@ -11,16 +11,28 @@ import androidx.core.content.getSystemService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Built-in lens directions available to the app. Multiple lenses on one side count as one. */
-internal data class CameraAvailability(val front: Boolean, val back: Boolean) {
+/** Lens directions exposed by the device. Multiple cameras facing the same way count as one. */
+internal data class CameraAvailability(
+    val front: Boolean,
+    val back: Boolean,
+    val external: Boolean = false
+) {
     companion object {
         val None = CameraAvailability(front = false, back = false)
+
+        fun fromLensFacings(facings: Collection<Int>) = CameraAvailability(
+            front = CameraCharacteristics.LENS_FACING_FRONT in facings,
+            back = CameraCharacteristics.LENS_FACING_BACK in facings,
+            external = CameraCharacteristics.LENS_FACING_EXTERNAL in facings
+        )
     }
 
-    val hasCamera get() = front || back
+    val hasCamera get() = hasFrontOrBack || external
+    // Chat capture only offers CameraX's front and back selectors.
+    val hasFrontOrBack get() = front || back
     val canSwitch get() = front && back
 
-    /** Prefer the rear camera for attachments, falling back to the only available lens. */
+    /** Select a front or back camera for chat attachments. */
     fun selectLens(preferFront: Boolean): Int? = when {
         front && (preferFront || !back) -> CameraSelector.LENS_FACING_FRONT
         back -> CameraSelector.LENS_FACING_BACK
@@ -54,10 +66,7 @@ internal fun rememberCameraAvailability(): CameraAvailability? {
                     null
                 }
             }
-            CameraAvailability(
-                front = CameraCharacteristics.LENS_FACING_FRONT in facings,
-                back = CameraCharacteristics.LENS_FACING_BACK in facings
-            )
+            CameraAvailability.fromLensFacings(facings)
         }
     }.value
 }
